@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
-import { auth, db } from "../services/firebase";
 import { Link } from "react-router-dom";
+import { auth, db } from "../services/firebase";
 import {
   addDoc,
   collection,
@@ -9,7 +9,6 @@ import {
   serverTimestamp,
   where,
 } from "firebase/firestore";
-
 
 function ClientsPage() {
   const [name, setName] = useState("");
@@ -89,74 +88,126 @@ function ClientsPage() {
 
   return (
     <div style={styles.page}>
-      <h1>Clients</h1>
+      <div style={styles.container}>
+        <div style={styles.heroCard}>
+          <h1 style={styles.heroTitle}>Clients Dashboard</h1>
+          <p style={styles.heroSubtitle}>
+            Add new clients and open each client profile to manage measurements and training days.
+          </p>
+        </div>
 
-      <div style={styles.card}>
-        <h2>Add New Client</h2>
+        <div style={styles.addClientCard}>
+          <div style={styles.addHeader}>
+            <div>
+              <h2 style={styles.addTitle}>Add New Client</h2>
+              <p style={styles.addSubtitle}>
+                Create a new client profile for the gym.
+              </p>
+            </div>
+            <div style={styles.addIconBox}>＋</div>
+          </div>
 
-        <input
-          type="text"
-          placeholder="Client Name"
-          value={name}
-          onChange={(e) => setName(e.target.value)}
-          style={styles.input}
-        />
+          <div style={styles.formGrid}>
+            <div>
+              <label style={styles.label}>Client Name</label>
+              <input
+                type="text"
+                placeholder="Enter full name"
+                value={name}
+                onChange={(e) => setName(e.target.value)}
+                style={styles.input}
+              />
+            </div>
 
-        <input
-          type="number"
-          placeholder="Age"
-          value={age}
-          onChange={(e) => setAge(e.target.value)}
-          style={styles.input}
-        />
+            <div>
+              <label style={styles.label}>Age</label>
+              <input
+                type="number"
+                placeholder="Enter age"
+                value={age}
+                onChange={(e) => setAge(e.target.value)}
+                style={styles.input}
+              />
+            </div>
 
-        <input
-          type="text"
-          placeholder="Goal"
-          value={goal}
-          onChange={(e) => setGoal(e.target.value)}
-          style={styles.input}
-        />
+            <div style={styles.fullWidth}>
+              <label style={styles.label}>Goal</label>
+              <input
+                type="text"
+                placeholder="Example: lose weight, gain muscle"
+                value={goal}
+                onChange={(e) => setGoal(e.target.value)}
+                style={styles.input}
+              />
+            </div>
 
-        <textarea
-          placeholder="Notes"
-          value={notes}
-          onChange={(e) => setNotes(e.target.value)}
-          style={styles.textarea}
-        />
+            <div style={styles.fullWidth}>
+              <label style={styles.label}>Notes</label>
+              <textarea
+                placeholder="Add notes about the client..."
+                value={notes}
+                onChange={(e) => setNotes(e.target.value)}
+                style={styles.textarea}
+              />
+            </div>
+          </div>
 
-        {message && <p style={styles.message}>{message}</p>}
+          {message && <p style={styles.message}>{message}</p>}
 
-        <button
-          style={styles.button}
-          onClick={handleAddClient}
-          disabled={loading}
-        >
-          {loading ? "Saving..." : "Add Client"}
-        </button>
-      </div>
+          <div style={styles.buttonRow}>
+            <button
+              style={styles.button}
+              onClick={handleAddClient}
+              disabled={loading}
+            >
+              {loading ? "Saving Client..." : "Add Client"}
+            </button>
+          </div>
+        </div>
 
-      <div style={styles.card}>
-        <h2>All Clients</h2>
+        <div style={styles.card}>
+          <h2 style={styles.sectionTitle}>All Clients</h2>
 
- {clients.length === 0 ? (
-  <p>No clients added yet.</p>
-) : (
-  clients.map((client) => (
-    <Link
-      key={client.id}
-      to={`/clients/${client.id}`}
-      style={{ textDecoration: "none", color: "inherit" }}
-    >
-      <div style={styles.clientItem}>
-        <p><strong>Name:</strong> {client.name}</p>
-        <p><strong>Age:</strong> {client.age ?? "--"}</p>
-        <p><strong>Goal:</strong> {client.goal || "--"}</p>
-        <p><strong>Notes:</strong> {client.notes || "--"}</p>
-      </div>
-    </Link>
-  ))
-)}
+          {clients.length === 0 ? (
+            <p style={styles.emptyText}>No clients added yet.</p>
+          ) : (
+            <div style={styles.clientGrid}>
+              {clients.map((client) => (
+                <Link
+                  key={client.id}
+                  to={`/clients/${client.id}`}
+                  style={styles.link}
+                >
+                  <div style={styles.clientCard}>
+                    <div style={styles.clientTop}>
+                      <div style={styles.avatar}>
+                        {client.name ? client.name.charAt(0).toUpperCase() : "C"}
+                      </div>
+
+                      <div style={styles.clientHeaderText}>
+                        <h3 style={styles.clientName}>{client.name}</h3>
+                        <p style={styles.clientAge}>Age: {client.age ?? "--"}</p>
+                      </div>
+                    </div>
+
+                    <div style={styles.clientInfoBox}>
+                      <p style={styles.clientText}>
+                        <strong>Goal:</strong> {client.goal || "--"}
+                      </p>
+                      <p style={{ ...styles.clientText, marginBottom: 0 }}>
+                        <strong>Notes:</strong> {client.notes || "--"}
+                      </p>
+                    </div>
+
+                    <div style={styles.clientFooter}>
+                      <span style={styles.openBadge}>Open Client</span>
+                    </div>
+                  </div>
+                </Link>
+              ))}
+            </div>
+          )}
+        </div>
       </div>
     </div>
   );
@@ -297,24 +348,19 @@ const styles = {
   },
   sectionTitle: {
     marginTop: 0,
-    marginBottom: "16px",
+    marginBottom: "20px",
     color: "#0f172a",
     fontSize: "22px",
   },
   emptyText: {
     color: "#64748b",
   },
-  clientCard: {
-  background: "linear-gradient(180deg, #ffffff 0%, #f8fafc 100%)",
-  border: "1px solid #e2e8f0",
-  borderRadius: "22px",
-  padding: "22px",
-  boxShadow: "0 8px 20px rgba(15, 23, 42, 0.06)",
-  minHeight: "210px",
-  display: "flex",
-  flexDirection: "column",
-  justifyContent: "space-between",
-},
+  clientGrid: {
+    display: "grid",
+    gridTemplateColumns: "repeat(auto-fit, minmax(280px, 1fr))",
+    gap: "24px",
+    marginTop: "18px",
+  },
   link: {
     textDecoration: "none",
     color: "inherit",
@@ -322,19 +368,23 @@ const styles = {
   clientCard: {
     background: "linear-gradient(180deg, #ffffff 0%, #f8fafc 100%)",
     border: "1px solid #e2e8f0",
-    borderRadius: "20px",
-    padding: "18px",
+    borderRadius: "22px",
+    padding: "22px",
     boxShadow: "0 8px 20px rgba(15, 23, 42, 0.06)",
+    minHeight: "230px",
+    display: "flex",
+    flexDirection: "column",
+    justifyContent: "space-between",
   },
-  clientHeader: {
+  clientTop: {
     display: "flex",
     alignItems: "center",
     gap: "14px",
     marginBottom: "14px",
   },
   avatar: {
-    width: "48px",
-    height: "48px",
+    width: "54px",
+    height: "54px",
     borderRadius: "50%",
     background: "linear-gradient(135deg, #2563eb, #7c3aed)",
     color: "white",
@@ -342,33 +392,49 @@ const styles = {
     alignItems: "center",
     justifyContent: "center",
     fontWeight: "700",
-    fontSize: "18px",
+    fontSize: "20px",
     flexShrink: 0,
+  },
+  clientHeaderText: {
+    flex: 1,
   },
   clientName: {
     margin: 0,
     color: "#0f172a",
-    fontSize: "18px",
+    fontSize: "20px",
+    lineHeight: 1.4,
   },
   clientAge: {
-    margin: "4px 0 0 0",
+    margin: "6px 0 0 0",
     color: "#64748b",
     fontSize: "14px",
+    lineHeight: 1.5,
   },
   clientInfoBox: {
-  background: "#f8fafc",
-  borderRadius: "14px",
-  padding: "16px",
-  color: "#334155",
-  fontSize: "14px",
-  lineHeight: 1.9,
-  marginTop: "12px",
-},
-  openText: {
-    marginTop: "14px",
-    color: "#2563eb",
-    fontWeight: "600",
+    background: "#f8fafc",
+    borderRadius: "14px",
+    padding: "16px",
+    color: "#334155",
     fontSize: "14px",
+    lineHeight: 1.9,
+    marginTop: "12px",
+  },
+  clientText: {
+    margin: "0 0 10px 0",
+  },
+  clientFooter: {
+    marginTop: "18px",
+    display: "flex",
+    justifyContent: "flex-start",
+  },
+  openBadge: {
+    display: "inline-block",
+    padding: "10px 14px",
+    borderRadius: "999px",
+    background: "#eff6ff",
+    color: "#2563eb",
+    fontSize: "13px",
+    fontWeight: "700",
   },
 };
 
