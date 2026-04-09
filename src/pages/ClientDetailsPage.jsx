@@ -19,6 +19,9 @@ function ClientDetailsPage() {
   const [weight, setWeight] = useState("");
   const [hip, setHip] = useState("");
   const [waist, setWaist] = useState("");
+  const [chest, setChest] = useState("");
+  const [hands, setHands] = useState("");
+  const [stomach, setStomach] = useState("");
 
   const [scheduleDate, setScheduleDate] = useState("");
   const [trainingFocus, setTrainingFocus] = useState("");
@@ -98,6 +101,9 @@ function ClientDetailsPage() {
         weight: weight ? Number(weight) : null,
         hip: hip ? Number(hip) : null,
         waist: waist ? Number(waist) : null,
+        chest: chest ? Number(chest) : null,
+        hands: hands ? Number(hands) : null,
+        stomach: stomach ? Number(stomach) : null,
         bmi: bmi ? Number(bmi) : null,
         createdAt: serverTimestamp(),
       });
@@ -106,6 +112,9 @@ function ClientDetailsPage() {
       setWeight("");
       setHip("");
       setWaist("");
+      setChest("");
+      setHands("");
+      setStomach("");
       setMessage("Measurement saved successfully.");
       fetchMeasurements();
     } catch (error) {
@@ -195,6 +204,30 @@ function ClientDetailsPage() {
               onChange={(e) => setWaist(e.target.value)}
               style={styles.input}
             />
+
+            <input
+              type="number"
+              placeholder="Chest"
+              value={chest}
+              onChange={(e) => setChest(e.target.value)}
+              style={styles.input}
+            />
+
+            <input
+              type="number"
+              placeholder="Hands"
+              value={hands}
+              onChange={(e) => setHands(e.target.value)}
+              style={styles.input}
+            />
+
+            <input
+              type="number"
+              placeholder="Stomach"
+              value={stomach}
+              onChange={(e) => setStomach(e.target.value)}
+              style={styles.input}
+            />
           </div>
 
           <div style={styles.bmiBox}>
@@ -282,6 +315,9 @@ function ClientDetailsPage() {
                   <p><strong>Weight:</strong> {item.weight ?? "--"} kg</p>
                   <p><strong>Hip:</strong> {item.hip ?? "--"}</p>
                   <p><strong>Waist:</strong> {item.waist ?? "--"}</p>
+                  <p><strong>Chest:</strong> {item.chest ?? "--"}</p>
+                  <p><strong>Hands:</strong> {item.hands ?? "--"}</p>
+                  <p><strong>Stomach:</strong> {item.stomach ?? "--"}</p>
                   <p><strong>BMI:</strong> {item.bmi ?? "--"}</p>
                 </div>
               ))}
