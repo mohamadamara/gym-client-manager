@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import { auth, db } from "../services/firebase";
 import {
@@ -92,14 +92,52 @@ function ClientsPage() {
     }
   };
 
+  const upcomingAppointments = useMemo(() => {
+    return [...clients]
+      .filter((client) => client.nextMeetingDate && client.nextMeetingTime)
+      .sort((a, b) => {
+        const dateA = new Date(`${a.nextMeetingDate}T${a.nextMeetingTime}`);
+        const dateB = new Date(`${b.nextMeetingDate}T${b.nextMeetingTime}`);
+        return dateA - dateB;
+      });
+  }, [clients]);
+
   return (
     <div style={styles.page}>
       <div style={styles.container}>
         <div style={styles.heroCard}>
           <h1 style={styles.heroTitle}>Clients Dashboard</h1>
           <p style={styles.heroSubtitle}>
-            Add new clients and open each client profile to manage measurements and training days.
+            Manage all clients, track appointments, and open each client profile easily.
           </p>
+        </div>
+
+        <div style={styles.card}>
+          <h2 style={styles.sectionTitle}>Upcoming Appointments</h2>
+
+          {upcomingAppointments.length === 0 ? (
+            <p style={styles.emptyText}>No upcoming appointments yet.</p>
+          ) : (
+            <div style={styles.appointmentGrid}>
+              {upcomingAppointments.map((client, index) => (
+                <div
+                  key={client.id}
+                  style={{
+                    ...styles.appointmentCard,
+                    ...(index === 0 ? styles.nextAppointmentHighlight : {}),
+                  }}
+                >
+                  <p style={styles.appointmentName}>{client.name}</p>
+                  <p style={styles.appointmentText}>
+                    <strong>Date:</strong> {client.nextMeetingDate}
+                  </p>
+                  <p style={styles.appointmentText}>
+                    <strong>Time:</strong> {client.nextMeetingTime}
+                  </p>
+                </div>
+              ))}
+            </div>
+          )}
         </div>
 
         <div style={styles.addClientCard}>
@@ -107,7 +145,7 @@ function ClientsPage() {
             <div>
               <h2 style={styles.addTitle}>Add New Client</h2>
               <p style={styles.addSubtitle}>
-                Create a new client profile for the gym.
+                Create a new client profile and set the first appointment.
               </p>
             </div>
             <div style={styles.addIconBox}>＋</div>
@@ -148,7 +186,7 @@ function ClientsPage() {
             </div>
 
             <div>
-              <label style={styles.label}>Next Meeting Date</label>
+              <label style={styles.label}>Meeting Date</label>
               <input
                 type="date"
                 value={nextMeetingDate}
@@ -158,7 +196,7 @@ function ClientsPage() {
             </div>
 
             <div>
-              <label style={styles.label}>Next Meeting Time</label>
+              <label style={styles.label}>Meeting Time</label>
               <input
                 type="time"
                 value={nextMeetingTime}
@@ -221,8 +259,9 @@ function ClientsPage() {
                         <strong>Goal:</strong> {client.goal || "--"}
                       </p>
                       <p style={styles.clientText}>
-                        <strong>Next Meeting:</strong>{" "}
-                        {client.nextMeetingDate || "--"} {client.nextMeetingTime || ""}
+                        <strong>Meeting:</strong>{" "}
+                        {client.nextMeetingDate || "--"}{" "}
+                        {client.nextMeetingTime || ""}
                       </p>
                       <p style={{ ...styles.clientText, marginBottom: 0 }}>
                         <strong>Notes:</strong> {client.notes || "--"}
@@ -273,6 +312,49 @@ const styles = {
     opacity: 0.95,
     maxWidth: "650px",
     lineHeight: 1.6,
+  },
+  card: {
+    background: "white",
+    padding: "24px",
+    borderRadius: "22px",
+    marginBottom: "24px",
+    boxShadow: "0 8px 24px rgba(15, 23, 42, 0.08)",
+  },
+  sectionTitle: {
+    marginTop: 0,
+    marginBottom: "20px",
+    color: "#0f172a",
+    fontSize: "22px",
+  },
+  emptyText: {
+    color: "#64748b",
+  },
+  appointmentGrid: {
+    display: "grid",
+    gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))",
+    gap: "18px",
+  },
+  appointmentCard: {
+    background: "linear-gradient(180deg, #ffffff 0%, #f8fafc 100%)",
+    border: "1px solid #e2e8f0",
+    borderRadius: "18px",
+    padding: "18px",
+    boxShadow: "0 8px 20px rgba(15, 23, 42, 0.06)",
+  },
+  nextAppointmentHighlight: {
+    border: "2px solid #2563eb",
+    background: "linear-gradient(180deg, #eff6ff 0%, #dbeafe 100%)",
+  },
+  appointmentName: {
+    margin: "0 0 10px 0",
+    fontSize: "20px",
+    fontWeight: "700",
+    color: "#0f172a",
+  },
+  appointmentText: {
+    margin: "0 0 8px 0",
+    color: "#334155",
+    fontSize: "14px",
   },
   addClientCard: {
     background: "linear-gradient(180deg, #ffffff 0%, #f8fbff 100%)",
@@ -368,22 +450,6 @@ const styles = {
     marginBottom: "0",
     color: "#16a34a",
     fontWeight: "600",
-  },
-  card: {
-    background: "white",
-    padding: "24px",
-    borderRadius: "22px",
-    marginBottom: "24px",
-    boxShadow: "0 8px 24px rgba(15, 23, 42, 0.08)",
-  },
-  sectionTitle: {
-    marginTop: 0,
-    marginBottom: "20px",
-    color: "#0f172a",
-    fontSize: "22px",
-  },
-  emptyText: {
-    color: "#64748b",
   },
   clientGrid: {
     display: "grid",
