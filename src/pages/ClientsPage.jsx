@@ -15,6 +15,8 @@ function ClientsPage() {
   const [age, setAge] = useState("");
   const [goal, setGoal] = useState("");
   const [notes, setNotes] = useState("");
+  const [nextMeetingDate, setNextMeetingDate] = useState("");
+  const [nextMeetingTime, setNextMeetingTime] = useState("");
   const [clients, setClients] = useState([]);
   const [message, setMessage] = useState("");
   const [loading, setLoading] = useState(false);
@@ -67,6 +69,8 @@ function ClientsPage() {
         age: age ? Number(age) : null,
         goal,
         notes,
+        nextMeetingDate,
+        nextMeetingTime,
         ownerId: user.uid,
         createdAt: serverTimestamp(),
       });
@@ -75,6 +79,8 @@ function ClientsPage() {
       setAge("");
       setGoal("");
       setNotes("");
+      setNextMeetingDate("");
+      setNextMeetingTime("");
       setMessage("Client added successfully.");
 
       fetchClients();
@@ -141,6 +147,26 @@ function ClientsPage() {
               />
             </div>
 
+            <div>
+              <label style={styles.label}>Next Meeting Date</label>
+              <input
+                type="date"
+                value={nextMeetingDate}
+                onChange={(e) => setNextMeetingDate(e.target.value)}
+                style={styles.input}
+              />
+            </div>
+
+            <div>
+              <label style={styles.label}>Next Meeting Time</label>
+              <input
+                type="time"
+                value={nextMeetingTime}
+                onChange={(e) => setNextMeetingTime(e.target.value)}
+                style={styles.input}
+              />
+            </div>
+
             <div style={styles.fullWidth}>
               <label style={styles.label}>Notes</label>
               <textarea
@@ -193,6 +219,10 @@ function ClientsPage() {
                     <div style={styles.clientInfoBox}>
                       <p style={styles.clientText}>
                         <strong>Goal:</strong> {client.goal || "--"}
+                      </p>
+                      <p style={styles.clientText}>
+                        <strong>Next Meeting:</strong>{" "}
+                        {client.nextMeetingDate || "--"} {client.nextMeetingTime || ""}
                       </p>
                       <p style={{ ...styles.clientText, marginBottom: 0 }}>
                         <strong>Notes:</strong> {client.notes || "--"}
@@ -371,7 +401,7 @@ const styles = {
     borderRadius: "22px",
     padding: "22px",
     boxShadow: "0 8px 20px rgba(15, 23, 42, 0.06)",
-    minHeight: "230px",
+    minHeight: "250px",
     display: "flex",
     flexDirection: "column",
     justifyContent: "space-between",
