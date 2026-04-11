@@ -12,9 +12,7 @@ import {
 
 function ClientDetailsPage() {
   const { clientId } = useParams();
-
   const [client, setClient] = useState(null);
-
   const [height, setHeight] = useState("");
   const [weight, setWeight] = useState("");
   const [hip, setHip] = useState("");
@@ -22,12 +20,10 @@ function ClientDetailsPage() {
   const [chest, setChest] = useState("");
   const [hands, setHands] = useState("");
   const [stomach, setStomach] = useState("");
-
   const [scheduleDate, setScheduleDate] = useState("");
   const [trainingFocus, setTrainingFocus] = useState("");
   const [trainingTime, setTrainingTime] = useState("");
   const [scheduleNotes, setScheduleNotes] = useState("");
-
   const [measurements, setMeasurements] = useState([]);
   const [schedules, setSchedules] = useState([]);
   const [message, setMessage] = useState("");
@@ -42,7 +38,6 @@ function ClientDetailsPage() {
     try {
       const docRef = doc(db, "clients", clientId);
       const docSnap = await getDoc(docRef);
-
       if (docSnap.exists()) {
         setClient({ id: docSnap.id, ...docSnap.data() });
       }
@@ -56,9 +51,9 @@ function ClientDetailsPage() {
       const snapshot = await getDocs(
         collection(db, "clients", clientId, "measurements")
       );
-      const data = snapshot.docs.map((doc) => ({
-        id: doc.id,
-        ...doc.data(),
+      const data = snapshot.docs.map((d) => ({
+        id: d.id,
+        ...d.data(),
       }));
       setMeasurements(data);
     } catch (error) {
@@ -71,9 +66,9 @@ function ClientDetailsPage() {
       const snapshot = await getDocs(
         collection(db, "clients", clientId, "schedules")
       );
-      const data = snapshot.docs.map((doc) => ({
-        id: doc.id,
-        ...doc.data(),
+      const data = snapshot.docs.map((d) => ({
+        id: d.id,
+        ...d.data(),
       }));
       setSchedules(data);
     } catch (error) {
@@ -84,7 +79,6 @@ function ClientDetailsPage() {
   const bmi = (() => {
     const w = parseFloat(weight);
     const h = parseFloat(height) / 100;
-
     if (!w || !h) return "";
     return (w / (h * h)).toFixed(2);
   })();
@@ -92,13 +86,12 @@ function ClientDetailsPage() {
   const handleSaveMeasurement = async () => {
     try {
       if (!height || !weight) {
-        setMessage("Please enter height and weight.");
+        setMessage("الرجاء إدخال الطول والوزن.");
         return;
       }
-
       await addDoc(collection(db, "clients", clientId, "measurements"), {
-        height: height ? Number(height) : null,
-        weight: weight ? Number(weight) : null,
+        height: Number(height),
+        weight: Number(weight),
         hip: hip ? Number(hip) : null,
         waist: waist ? Number(waist) : null,
         chest: chest ? Number(chest) : null,
@@ -107,7 +100,6 @@ function ClientDetailsPage() {
         bmi: bmi ? Number(bmi) : null,
         createdAt: serverTimestamp(),
       });
-
       setHeight("");
       setWeight("");
       setHip("");
@@ -115,21 +107,20 @@ function ClientDetailsPage() {
       setChest("");
       setHands("");
       setStomach("");
-      setMessage("Measurement saved successfully.");
+      setMessage("تم حفظ القياسات بنجاح.");
       fetchMeasurements();
     } catch (error) {
       console.error("Error saving measurement:", error);
-      setMessage("Failed to save measurement.");
+      setMessage("فشل في حفظ القياسات.");
     }
   };
 
   const handleSaveSchedule = async () => {
     try {
       if (!scheduleDate || !trainingFocus) {
-        setMessage("Please select a date and training focus.");
+        setMessage("الرجاء تحديد التاريخ ونوع التدريب.");
         return;
       }
-
       await addDoc(collection(db, "clients", clientId, "schedules"), {
         date: scheduleDate,
         trainingFocus,
@@ -137,111 +128,119 @@ function ClientDetailsPage() {
         notes: scheduleNotes,
         createdAt: serverTimestamp(),
       });
-
       setScheduleDate("");
       setTrainingFocus("");
       setTrainingTime("");
       setScheduleNotes("");
-      setMessage("Schedule saved successfully.");
+      setMessage("تم حفظ جلسة التدريب بنجاح.");
       fetchSchedules();
     } catch (error) {
       console.error("Error saving schedule:", error);
-      setMessage("Failed to save schedule.");
+      setMessage("فشل في حفظ جلسة التدريب.");
     }
   };
+
+  const sortedSchedules = [...schedules].sort((a, b) => {
+    if (!a.date) return 1;
+    if (!b.date) return -1;
+    const dateA = new Date(a.date + "T00:00:00").getTime();
+    const dateB = new Date(b.date + "T00:00:00").getTime();
+    return dateA - dateB;
+  });
+
+  const sortedMeasurements = [...measurements].sort((a, b) => {
+    if (!a.createdAt) return 1;
+    if (!b.createdAt) return -1;
+    const secA = a.createdAt.seconds ?? 0;
+    const secB = b.createdAt.seconds ?? 0;
+    return secA - secB;
+  });
 
   return (
     <div style={styles.page}>
       <div style={styles.container}>
+
         <Link to="/clients" style={styles.backButton}>
-          ← Back to Clients
+          → العودة إلى العملاء
         </Link>
 
         {client && (
           <div style={styles.heroCard}>
             <h1 style={styles.heroTitle}>{client.name}</h1>
             <p style={styles.heroSubtitle}>
-              Age: {client.age ?? "--"} | Goal: {client.goal || "--"}
+              العمر: {client.age ?? "--"} | الهدف: {client.goal || "--"}
             </p>
-            <p style={styles.heroNotes}>{client.notes || "No notes added yet."}</p>
+            <p style={styles.heroNotes}>
+              {client.notes || "لا توجد ملاحظات بعد."}
+            </p>
           </div>
         )}
 
         {message && <p style={styles.message}>{message}</p>}
 
         <div style={styles.card}>
-          <h2 style={styles.sectionTitle}>Add Measurement</h2>
-
+          <h2 style={styles.sectionTitle}>إضافة قياسات</h2>
           <div style={styles.formGrid}>
             <input
               type="number"
-              placeholder="Height (cm)"
+              placeholder="الطول (سم)"
               value={height}
               onChange={(e) => setHeight(e.target.value)}
               style={styles.input}
             />
-
             <input
               type="number"
-              placeholder="Weight (kg)"
+              placeholder="الوزن (كغ)"
               value={weight}
               onChange={(e) => setWeight(e.target.value)}
               style={styles.input}
             />
-
             <input
               type="number"
-              placeholder="Hip"
+              placeholder="الورك"
               value={hip}
               onChange={(e) => setHip(e.target.value)}
               style={styles.input}
             />
-
             <input
               type="number"
-              placeholder="Waist"
+              placeholder="الخصر"
               value={waist}
               onChange={(e) => setWaist(e.target.value)}
               style={styles.input}
             />
-
             <input
               type="number"
-              placeholder="Chest"
+              placeholder="الصدر"
               value={chest}
               onChange={(e) => setChest(e.target.value)}
               style={styles.input}
             />
-
             <input
               type="number"
-              placeholder="Hands"
+              placeholder="الذراعين"
               value={hands}
               onChange={(e) => setHands(e.target.value)}
               style={styles.input}
             />
-
             <input
               type="number"
-              placeholder="Stomach"
+              placeholder="البطن"
               value={stomach}
               onChange={(e) => setStomach(e.target.value)}
               style={styles.input}
             />
           </div>
-
           <div style={styles.bmiBox}>
-            <strong>BMI:</strong> {bmi || "--"}
+            <strong>مؤشر كتلة الجسم:</strong> {bmi || "--"}
           </div>
-
           <button style={styles.button} onClick={handleSaveMeasurement}>
-            Save Measurement
+            حفظ القياسات
           </button>
         </div>
 
         <div style={styles.card}>
-          <h2 style={styles.sectionTitle}>Add Training Day</h2>
-
+          <h2 style={styles.sectionTitle}>إضافة يوم تدريب</h2>
           <div style={styles.formGrid}>
             <input
               type="date"
@@ -249,52 +248,49 @@ function ClientDetailsPage() {
               onChange={(e) => setScheduleDate(e.target.value)}
               style={styles.input}
             />
-
             <input
               type="text"
-              placeholder="Training Focus (example: Legs)"
+              placeholder="نوع التدريب (مثال: أرجل)"
               value={trainingFocus}
               onChange={(e) => setTrainingFocus(e.target.value)}
               style={styles.input}
             />
-
             <input
               type="text"
-              placeholder="Training Time / Hours"
+              placeholder="وقت التدريب / الساعات"
               value={trainingTime}
               onChange={(e) => setTrainingTime(e.target.value)}
               style={styles.input}
             />
-
             <textarea
-              placeholder="Notes"
+              placeholder="ملاحظات"
               value={scheduleNotes}
               onChange={(e) => setScheduleNotes(e.target.value)}
               style={styles.textarea}
             />
           </div>
-
           <button style={styles.button} onClick={handleSaveSchedule}>
-            Save Training Day
+            حفظ يوم التدريب
           </button>
         </div>
 
         <div style={styles.card}>
-          <h2 style={styles.sectionTitle}>Training Calendar</h2>
-
-          {schedules.length === 0 ? (
-            <p style={styles.emptyText}>No training days added yet.</p>
+          <h2 style={styles.sectionTitle}>جدول التدريب</h2>
+          {sortedSchedules.length === 0 ? (
+            <p style={styles.emptyText}>لا توجد أيام تدريب بعد.</p>
           ) : (
             <div style={styles.scheduleGrid}>
-              {schedules.map((item) => (
+              {sortedSchedules.map((item) => (
                 <div key={item.id} style={styles.scheduleCard}>
                   <div style={styles.scheduleDate}>{item.date || "--"}</div>
-                  <div style={styles.scheduleFocus}>{item.trainingFocus || "--"}</div>
+                  <div style={styles.scheduleFocus}>
+                    {item.trainingFocus || "--"}
+                  </div>
                   <div style={styles.scheduleTime}>
-                    Time: {item.trainingTime || "--"}
+                    الوقت: {item.trainingTime || "--"}
                   </div>
                   <div style={styles.scheduleNotes}>
-                    {item.notes || "No notes"}
+                    {item.notes || "لا توجد ملاحظات"}
                   </div>
                 </div>
               ))}
@@ -303,32 +299,47 @@ function ClientDetailsPage() {
         </div>
 
         <div style={styles.card}>
-          <h2 style={styles.sectionTitle}>Measurements</h2>
-
-          {measurements.length === 0 ? (
-            <p style={styles.emptyText}>No measurements yet.</p>
+          <h2 style={styles.sectionTitle}>القياسات</h2>
+          {sortedMeasurements.length === 0 ? (
+            <p style={styles.emptyText}>لا توجد قياسات بعد.</p>
           ) : (
             <div style={styles.measurementsGrid}>
-              {measurements.map((item) => (
+              {sortedMeasurements.map((item) => (
                 <div key={item.id} style={styles.measurementCard}>
-                  <p><strong>Height:</strong> {item.height ?? "--"} cm</p>
-                  <p><strong>Weight:</strong> {item.weight ?? "--"} kg</p>
-                  <p><strong>Hip:</strong> {item.hip ?? "--"}</p>
-                  <p><strong>Waist:</strong> {item.waist ?? "--"}</p>
-                  <p><strong>Chest:</strong> {item.chest ?? "--"}</p>
-                  <p><strong>Hands:</strong> {item.hands ?? "--"}</p>
-                  <p><strong>Stomach:</strong> {item.stomach ?? "--"}</p>
-                  <p><strong>BMI:</strong> {item.bmi ?? "--"}</p>
+                  <p style={styles.measureText}>
+                    <strong>الطول:</strong> {item.height ?? "--"} سم
+                  </p>
+                  <p style={styles.measureText}>
+                    <strong>الوزن:</strong> {item.weight ?? "--"} كغ
+                  </p>
+                  <p style={styles.measureText}>
+                    <strong>الورك:</strong> {item.hip ?? "--"}
+                  </p>
+                  <p style={styles.measureText}>
+                    <strong>الخصر:</strong> {item.waist ?? "--"}
+                  </p>
+                  <p style={styles.measureText}>
+                    <strong>الصدر:</strong> {item.chest ?? "--"}
+                  </p>
+                  <p style={styles.measureText}>
+                    <strong>الذراعين:</strong> {item.hands ?? "--"}
+                  </p>
+                  <p style={styles.measureText}>
+                    <strong>البطن:</strong> {item.stomach ?? "--"}
+                  </p>
+                  <p style={styles.measureText}>
+                    <strong>مؤشر كتلة الجسم:</strong> {item.bmi ?? "--"}
+                  </p>
                 </div>
               ))}
             </div>
           )}
         </div>
+
       </div>
     </div>
   );
 }
-
 const styles = {
   page: {
     minHeight: "100vh",
@@ -490,7 +501,12 @@ const styles = {
     borderRadius: "18px",
     padding: "18px",
     boxShadow: "0 8px 20px rgba(15, 23, 42, 0.06)",
-    lineHeight: 1.8,
+  },
+  measureText: {
+    margin: "0 0 10px 0",
+    fontSize: "14px",
+    color: "#334155",
+    lineHeight: 1.6,
   },
 };
 

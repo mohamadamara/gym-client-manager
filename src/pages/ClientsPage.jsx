@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { auth, db } from "../services/firebase";
 import {
@@ -29,18 +29,15 @@ function ClientsPage() {
     try {
       const user = auth.currentUser;
       if (!user) return;
-
       const q = query(
         collection(db, "clients"),
         where("ownerId", "==", user.uid)
       );
-
       const snapshot = await getDocs(q);
       const clientsData = snapshot.docs.map((doc) => ({
         id: doc.id,
         ...doc.data(),
       }));
-
       setClients(clientsData);
     } catch (error) {
       console.error("Error fetching clients:", error);
@@ -50,20 +47,16 @@ function ClientsPage() {
   const handleAddClient = async () => {
     try {
       setMessage("");
-
       if (!name.trim()) {
-        setMessage("Client name is required.");
+        setMessage("اسم العميل مطلوب.");
         return;
       }
-
       const user = auth.currentUser;
       if (!user) {
-        setMessage("User not logged in.");
+        setMessage("المستخدم غير مسجل الدخول.");
         return;
       }
-
       setLoading(true);
-
       await addDoc(collection(db, "clients"), {
         name,
         age: age ? Number(age) : null,
@@ -74,78 +67,42 @@ function ClientsPage() {
         ownerId: user.uid,
         createdAt: serverTimestamp(),
       });
-
       setName("");
       setAge("");
       setGoal("");
       setNotes("");
       setNextMeetingDate("");
       setNextMeetingTime("");
-      setMessage("Client added successfully.");
-
+      setMessage("تم إضافة العميل بنجاح.");
       fetchClients();
     } catch (error) {
       console.error("Error adding client:", error);
-      setMessage("Failed to add client.");
+      setMessage("فشل في إضافة العميل.");
     } finally {
       setLoading(false);
     }
   };
 
-  const upcomingAppointments = useMemo(() => {
-    return [...clients]
-      .filter((client) => client.nextMeetingDate && client.nextMeetingTime)
-      .sort((a, b) => {
-        const dateA = new Date(`${a.nextMeetingDate}T${a.nextMeetingTime}`);
-        const dateB = new Date(`${b.nextMeetingDate}T${b.nextMeetingTime}`);
-        return dateA - dateB;
-      });
-  }, [clients]);
-
   return (
     <div style={styles.page}>
       <div style={styles.container}>
+
         <div style={styles.heroCard}>
-          <h1 style={styles.heroTitle}>Clients Dashboard</h1>
+          <h1 style={styles.heroTitle}>لوحة العملاء</h1>
           <p style={styles.heroSubtitle}>
-            Manage all clients, track appointments, and open each client profile easily.
+            إدارة جميع العملاء وفتح ملف كل عميل بسهولة.
           </p>
-        </div>
-
-        <div style={styles.card}>
-          <h2 style={styles.sectionTitle}>Upcoming Appointments</h2>
-
-          {upcomingAppointments.length === 0 ? (
-            <p style={styles.emptyText}>No upcoming appointments yet.</p>
-          ) : (
-            <div style={styles.appointmentGrid}>
-              {upcomingAppointments.map((client, index) => (
-                <div
-                  key={client.id}
-                  style={{
-                    ...styles.appointmentCard,
-                    ...(index === 0 ? styles.nextAppointmentHighlight : {}),
-                  }}
-                >
-                  <p style={styles.appointmentName}>{client.name}</p>
-                  <p style={styles.appointmentText}>
-                    <strong>Date:</strong> {client.nextMeetingDate}
-                  </p>
-                  <p style={styles.appointmentText}>
-                    <strong>Time:</strong> {client.nextMeetingTime}
-                  </p>
-                </div>
-              ))}
-            </div>
-          )}
+          <Link to="/appointments" style={styles.appointmentsButton}>
+            عرض جميع المواعيد ←
+          </Link>
         </div>
 
         <div style={styles.addClientCard}>
           <div style={styles.addHeader}>
             <div>
-              <h2 style={styles.addTitle}>Add New Client</h2>
+              <h2 style={styles.addTitle}>إضافة عميل جديد</h2>
               <p style={styles.addSubtitle}>
-                Create a new client profile and set the first appointment.
+                إنشاء ملف عميل جديد وتحديد الموعد الأول.
               </p>
             </div>
             <div style={styles.addIconBox}>＋</div>
@@ -153,40 +110,37 @@ function ClientsPage() {
 
           <div style={styles.formGrid}>
             <div>
-              <label style={styles.label}>Client Name</label>
+              <label style={styles.label}>اسم العميل</label>
               <input
                 type="text"
-                placeholder="Enter full name"
+                placeholder="أدخل الاسم الكامل"
                 value={name}
                 onChange={(e) => setName(e.target.value)}
                 style={styles.input}
               />
             </div>
-
             <div>
-              <label style={styles.label}>Age</label>
+              <label style={styles.label}>العمر</label>
               <input
                 type="number"
-                placeholder="Enter age"
+                placeholder="أدخل العمر"
                 value={age}
                 onChange={(e) => setAge(e.target.value)}
                 style={styles.input}
               />
             </div>
-
             <div style={styles.fullWidth}>
-              <label style={styles.label}>Goal</label>
+              <label style={styles.label}>الهدف</label>
               <input
                 type="text"
-                placeholder="Example: lose weight, gain muscle"
+                placeholder="مثال: إنقاص الوزن، بناء العضلات"
                 value={goal}
                 onChange={(e) => setGoal(e.target.value)}
                 style={styles.input}
               />
             </div>
-
             <div>
-              <label style={styles.label}>Meeting Date</label>
+              <label style={styles.label}>تاريخ الموعد</label>
               <input
                 type="date"
                 value={nextMeetingDate}
@@ -194,9 +148,8 @@ function ClientsPage() {
                 style={styles.input}
               />
             </div>
-
             <div>
-              <label style={styles.label}>Meeting Time</label>
+              <label style={styles.label}>وقت الموعد</label>
               <input
                 type="time"
                 value={nextMeetingTime}
@@ -204,11 +157,10 @@ function ClientsPage() {
                 style={styles.input}
               />
             </div>
-
             <div style={styles.fullWidth}>
-              <label style={styles.label}>Notes</label>
+              <label style={styles.label}>ملاحظات</label>
               <textarea
-                placeholder="Add notes about the client..."
+                placeholder="أضف ملاحظات حول العميل..."
                 value={notes}
                 onChange={(e) => setNotes(e.target.value)}
                 style={styles.textarea}
@@ -224,63 +176,73 @@ function ClientsPage() {
               onClick={handleAddClient}
               disabled={loading}
             >
-              {loading ? "Saving Client..." : "Add Client"}
+              {loading ? "جاري الحفظ..." : "إضافة عميل"}
             </button>
           </div>
         </div>
 
         <div style={styles.card}>
-          <h2 style={styles.sectionTitle}>All Clients</h2>
-
+          <h2 style={styles.sectionTitle}>جميع العملاء</h2>
           {clients.length === 0 ? (
-            <p style={styles.emptyText}>No clients added yet.</p>
+            <p style={styles.emptyText}>لا يوجد عملاء بعد.</p>
           ) : (
             <div style={styles.clientGrid}>
-              {clients.map((client) => (
-                <Link
-                  key={client.id}
-                  to={`/clients/${client.id}`}
-                  style={styles.link}
-                >
-                  <div style={styles.clientCard}>
-                    <div style={styles.clientTop}>
-                      <div style={styles.avatar}>
-                        {client.name ? client.name.charAt(0).toUpperCase() : "C"}
+              {[...clients]
+                .sort((a, b) => {
+                  if (!a.nextMeetingDate) return 1;
+                  if (!b.nextMeetingDate) return -1;
+                  const dateA = new Date(a.nextMeetingDate + "T" + (a.nextMeetingTime || "00:00"));
+                  const dateB = new Date(b.nextMeetingDate + "T" + (b.nextMeetingTime || "00:00"));
+                  return dateA.getTime() - dateB.getTime();
+                })
+                .map((client) => (
+                  <Link
+                    key={client.id}
+                    to={`/clients/${client.id}`}
+                    style={styles.link}
+                  >
+                    <div style={styles.clientCard}>
+                      <div style={styles.clientTop}>
+                        <div style={styles.avatar}>
+                          {client.name
+                            ? client.name.charAt(0).toUpperCase()
+                            : "ع"}
+                        </div>
+                        <div style={styles.clientHeaderText}>
+                          <h3 style={styles.clientName}>{client.name}</h3>
+                          <p style={styles.clientAge}>
+                            العمر: {client.age ?? "--"}
+                          </p>
+                        </div>
                       </div>
-
-                      <div style={styles.clientHeaderText}>
-                        <h3 style={styles.clientName}>{client.name}</h3>
-                        <p style={styles.clientAge}>Age: {client.age ?? "--"}</p>
+                      <div style={styles.clientInfoBox}>
+                        <p style={styles.clientText}>
+                          <strong>الهدف:</strong> {client.goal || "--"}
+                        </p>
+                        <p style={styles.clientText}>
+                          <strong>الموعد:</strong>{" "}
+                          {client.nextMeetingDate || "--"}{" "}
+                          {client.nextMeetingTime || ""}
+                        </p>
+                        <p style={{ ...styles.clientText, marginBottom: 0 }}>
+                          <strong>ملاحظات:</strong> {client.notes || "--"}
+                        </p>
+                      </div>
+                      <div style={styles.clientFooter}>
+                        <span style={styles.openBadge}>فتح الملف</span>
                       </div>
                     </div>
-
-                    <div style={styles.clientInfoBox}>
-                      <p style={styles.clientText}>
-                        <strong>Goal:</strong> {client.goal || "--"}
-                      </p>
-                      <p style={styles.clientText}>
-                        <strong>Meeting:</strong>{" "}
-                        {client.nextMeetingDate || "--"}{" "}
-                        {client.nextMeetingTime || ""}
-                      </p>
-                      <p style={{ ...styles.clientText, marginBottom: 0 }}>
-                        <strong>Notes:</strong> {client.notes || "--"}
-                      </p>
-                    </div>
-
-                    <div style={styles.clientFooter}>
-                      <span style={styles.openBadge}>Open Client</span>
-                    </div>
-                  </div>
-                </Link>
-              ))}
+                  </Link>
+                ))}
             </div>
           )}
         </div>
+
       </div>
     </div>
   );
 }
+
 
 const styles = {
   page: {
@@ -312,48 +274,17 @@ const styles = {
     opacity: 0.95,
     maxWidth: "650px",
     lineHeight: 1.6,
+    marginBottom: "10px",
   },
-  card: {
+  appointmentsButton: {
+    display: "inline-block",
+    marginTop: "16px",
+    padding: "10px 18px",
     background: "white",
-    padding: "24px",
-    borderRadius: "22px",
-    marginBottom: "24px",
-    boxShadow: "0 8px 24px rgba(15, 23, 42, 0.08)",
-  },
-  sectionTitle: {
-    marginTop: 0,
-    marginBottom: "20px",
-    color: "#0f172a",
-    fontSize: "22px",
-  },
-  emptyText: {
-    color: "#64748b",
-  },
-  appointmentGrid: {
-    display: "grid",
-    gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))",
-    gap: "18px",
-  },
-  appointmentCard: {
-    background: "linear-gradient(180deg, #ffffff 0%, #f8fafc 100%)",
-    border: "1px solid #e2e8f0",
-    borderRadius: "18px",
-    padding: "18px",
-    boxShadow: "0 8px 20px rgba(15, 23, 42, 0.06)",
-  },
-  nextAppointmentHighlight: {
-    border: "2px solid #2563eb",
-    background: "linear-gradient(180deg, #eff6ff 0%, #dbeafe 100%)",
-  },
-  appointmentName: {
-    margin: "0 0 10px 0",
-    fontSize: "20px",
+    color: "#2563eb",
+    borderRadius: "12px",
+    textDecoration: "none",
     fontWeight: "700",
-    color: "#0f172a",
-  },
-  appointmentText: {
-    margin: "0 0 8px 0",
-    color: "#334155",
     fontSize: "14px",
   },
   addClientCard: {
@@ -451,15 +382,31 @@ const styles = {
     color: "#16a34a",
     fontWeight: "600",
   },
+  card: {
+    background: "white",
+    padding: "24px",
+    borderRadius: "22px",
+    marginBottom: "24px",
+    boxShadow: "0 8px 24px rgba(15, 23, 42, 0.08)",
+  },
+  sectionTitle: {
+    marginTop: 0,
+    marginBottom: "20px",
+    color: "#0f172a",
+    fontSize: "22px",
+  },
+  emptyText: {
+    color: "#64748b",
+  },
+  link: {
+    textDecoration: "none",
+    color: "inherit",
+  },
   clientGrid: {
     display: "grid",
     gridTemplateColumns: "repeat(auto-fit, minmax(280px, 1fr))",
     gap: "24px",
     marginTop: "18px",
-  },
-  link: {
-    textDecoration: "none",
-    color: "inherit",
   },
   clientCard: {
     background: "linear-gradient(180deg, #ffffff 0%, #f8fafc 100%)",
@@ -521,7 +468,7 @@ const styles = {
   clientFooter: {
     marginTop: "18px",
     display: "flex",
-    justifyContent: "flex-start",
+      justifyContent: "flex-start",
   },
   openBadge: {
     display: "inline-block",
