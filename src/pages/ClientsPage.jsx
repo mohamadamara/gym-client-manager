@@ -8,6 +8,8 @@ import {
   query,
   serverTimestamp,
   where,
+  doc,       // تم إضافة هذا
+  deleteDoc  // تم إضافة هذا
 } from "firebase/firestore";
 
 function ClientsPage() {
@@ -80,6 +82,26 @@ function ClientsPage() {
       setMessage("فشل في إضافة العميل.");
     } finally {
       setLoading(false);
+    }
+  };
+
+  // --- دالة الحذف الجديدة ---
+  const handleDeleteClient = async (clientId, e) => {
+    // نمنع الانتقال لصفحة العميل عند الضغط على زر الحذف
+    e.preventDefault();
+
+    // رسالة تأكيد قبل الحذف
+    const confirmDelete = window.confirm("هل أنت متأكد من حذف هذا العميل؟ لا يمكن التراجع عن هذا الإجراء.");
+    if (!confirmDelete) return;
+
+    try {
+      await deleteDoc(doc(db, "clients", clientId));
+      // تحديث القائمة عن طريق إزالة العميل المحذوف من الـ state مباشرة
+      setClients(clients.filter(client => client.id !== clientId));
+      // ملاحظة: يمكنك أيضاً استدعاء fetchClients() بدلاً من السطر السابق لتحديث القائمة من قاعدة البيانات مباشرة
+    } catch (error) {
+      console.error("Error deleting client:", error);
+      alert("حدث خطأ أثناء حذف العميل.");
     }
   };
 
@@ -230,6 +252,13 @@ function ClientsPage() {
                       </div>
                       <div style={styles.clientFooter}>
                         <span style={styles.openBadge}>فتح الملف</span>
+                        {/* --- زر الحذف الجديد --- */}
+                        <button
+                          style={styles.deleteButton}
+                          onClick={(e) => handleDeleteClient(client.id, e)}
+                        >
+                          حذف
+                        </button>
                       </div>
                     </div>
                   </Link>
@@ -468,7 +497,8 @@ const styles = {
   clientFooter: {
     marginTop: "18px",
     display: "flex",
-      justifyContent: "flex-start",
+    justifyContent: "space-between", // تعديل: جعل المسافة بين الزرين (زر الفتح والحذف)
+    alignItems: "center"
   },
   openBadge: {
     display: "inline-block",
@@ -479,6 +509,18 @@ const styles = {
     fontSize: "13px",
     fontWeight: "700",
   },
+  // --- ستايل زر الحذف الجديد ---
+  deleteButton: {
+    background: "#fee2e2",
+    color: "#dc2626",
+    border: "none",
+    borderRadius: "999px",
+    padding: "8px 16px",
+    fontSize: "13px",
+    fontWeight: "700",
+    cursor: "pointer",
+    transition: "background 0.2s ease",
+  }
 };
 
 export default ClientsPage;
