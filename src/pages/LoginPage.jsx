@@ -1,89 +1,82 @@
 import { useState } from "react";
+import { Navigate, useNavigate } from "react-router-dom";
 import { signInWithEmailAndPassword } from "firebase/auth";
 import { auth } from "../services/firebase";
-import { useNavigate } from "react-router-dom";
+import { useAuth } from "../context/auth";
+import Notice from "../components/Notice";
+import Spinner from "../components/Spinner";
+import { DumbbellIcon } from "../components/Icons";
 
 function LoginPage() {
+  const { user, loading } = useAuth();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
-  const [error, setError] = useState("");
+  const [error, setError] = useState(null);
+  const [submitting, setSubmitting] = useState(false);
   const navigate = useNavigate();
+
+  if (loading) return <Spinner fullScreen />;
+  if (user) return <Navigate to="/dashboard" replace />;
 
   const handleLogin = async (e) => {
     e.preventDefault();
-    setError("");
+    setError(null);
+    setSubmitting(true);
 
     try {
       await signInWithEmailAndPassword(auth, email, password);
-      navigate("/clients");
-    } catch (err) {
-      setError("Invalid email or password");
+      navigate("/dashboard", { replace: true });
+    } catch {
+      setError({ type: "error", text: "البريد الإلكتروني أو كلمة المرور غير صحيحة." });
+      setSubmitting(false);
     }
   };
 
   return (
-    <div style={styles.container}>
-      <form onSubmit={handleLogin} style={styles.form}>
-        <h1>Client Tracker</h1>
+    <div className="login-page">
+      <form onSubmit={handleLogin} className="login-card">
+        <div className="login-brand">
+          <span className="brand-icon">
+            <DumbbellIcon size={32} />
+          </span>
+          <h1>Client Tracker</h1>
+          <p>سجّل دخولك لمتابعة متدربيك وتقدّمهم.</p>
+        </div>
 
-        {error && <p style={{ color: "red" }}>{error}</p>}
+        <Notice message={error} />
 
-        <input
-          type="email"
-          placeholder="Email"
-          value={email}
-          onChange={(e) => setEmail(e.target.value)}
-          style={styles.input}
-        />
+        <div className="field">
+          <label htmlFor="email">البريد الإلكتروني</label>
+          <input
+            id="email"
+            className="input"
+            type="email"
+            autoComplete="email"
+            value={email}
+            onChange={(e) => setEmail(e.target.value)}
+            required
+          />
+        </div>
 
-        <input
-          type="password"
-          placeholder="Password"
-          value={password}
-          onChange={(e) => setPassword(e.target.value)}
-          style={styles.input}
-        />
+        <div className="field">
+          <label htmlFor="password">كلمة المرور</label>
+          <input
+            id="password"
+            className="input"
+            type="password"
+            autoComplete="current-password"
+            value={password}
+            onChange={(e) => setPassword(e.target.value)}
+            required
+          />
+        </div>
 
-        <button type="submit" style={styles.button}>
-          Login
+        <button type="submit" className="btn btn-primary" disabled={submitting}>
+          {submitting ? "جاري الدخول..." : "تسجيل الدخول"}
         </button>
       </form>
     </div>
   );
 }
-
-const styles = {
-  container: {
-    minHeight: "100vh",
-    display: "flex",
-    justifyContent: "center",
-    alignItems: "center",
-    background: "#f1f5f9",
-  },
-  form: {
-    background: "white",
-    padding: "30px",
-    borderRadius: "16px",
-    width: "100%",
-    maxWidth: "400px",
-    boxShadow: "0 4px 10px rgba(0,0,0,0.1)",
-  },
-  input: {
-    width: "100%",
-    padding: "12px",
-    marginBottom: "12px",
-    borderRadius: "8px",
-    border: "1px solid #ccc",
-  },
-  button: {
-    width: "100%",
-    padding: "12px",
-    background: "#2563eb",
-    color: "white",
-    border: "none",
-    borderRadius: "8px",
-    cursor: "pointer",
-  },
-};
 
 export default LoginPage;
