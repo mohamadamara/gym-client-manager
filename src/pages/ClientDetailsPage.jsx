@@ -1,513 +1,460 @@
 import { useEffect, useState } from "react";
 import { Link, useParams } from "react-router-dom";
-import { db } from "../services/firebase";
+import { useAuth } from "../context/auth";
 import {
-  doc,
-  getDoc,
-  addDoc,
-  collection,
-  getDocs,
-  serverTimestamp,
-} from "firebase/firestore";
+  addMeasurement,
+  addSession,
+  fetchClientWithData,
+  setSessionStatus,
+} from "../services/clients";
+import { formatDate, toDateKey, tsToDate } from "../utils/date";
+import {
+  attendanceStats,
+  bmiCategory,
+  initial,
+  metricChange,
+  sortMeasurements,
+  sortSessions,
+} from "../utils/stats";
+import Notice from "../components/Notice";
+import ProgressChart from "../components/ProgressChart";
+import SessionRow from "../components/SessionRow";
+import Spinner from "../components/Spinner";
+import StatCard, { Delta } from "../components/StatCard";
+import {
+  ActivityIcon,
+  ArrowIcon,
+  CalendarIcon,
+  DumbbellIcon,
+  FlameIcon,
+  TrendIcon,
+} from "../components/Icons";
+
+const METRICS = [
+  { key: "weight", label: "الوزن", unit: "كغ" },
+  { key: "bmi", label: "BMI", unit: "" },
+  { key: "waist", label: "الخصر", unit: "سم" },
+  { key: "hip", label: "الورك", unit: "سم" },
+  { key: "chest", label: "الصدر", unit: "سم" },
+  { key: "hands", label: "الذراعين", unit: "سم" },
+  { key: "stomach", label: "البطن", unit: "سم" },
+];
+
+const MEASURE_FIELDS = [
+  { key: "height", label: "الطول (سم)" },
+  { key: "weight", label: "الوزن (كغ)" },
+  { key: "hip", label: "الورك (سم)" },
+  { key: "waist", label: "الخصر (سم)" },
+  { key: "chest", label: "الصدر (سم)" },
+  { key: "hands", label: "الذراعين (سم)" },
+  { key: "stomach", label: "البطن (سم)" },
+];
+
+const EMPTY_MEASURE = Object.fromEntries(MEASURE_FIELDS.map((f) => [f.key, ""]));
+const EMPTY_SESSION = { date: "", trainingFocus: "", trainingTime: "", notes: "" };
+const FOCUS_OPTIONS = ["صدر", "ظهر", "أرجل", "أكتاف", "ذراعين", "بطن", "كارديو", "جسم كامل"];
 
 function ClientDetailsPage() {
   const { clientId } = useParams();
+  const { user } = useAuth();
   const [client, setClient] = useState(null);
-  const [height, setHeight] = useState("");
-  const [weight, setWeight] = useState("");
-  const [hip, setHip] = useState("");
-  const [waist, setWaist] = useState("");
-  const [chest, setChest] = useState("");
-  const [hands, setHands] = useState("");
-  const [stomach, setStomach] = useState("");
-  const [scheduleDate, setScheduleDate] = useState("");
-  const [trainingFocus, setTrainingFocus] = useState("");
-  const [trainingTime, setTrainingTime] = useState("");
-  const [scheduleNotes, setScheduleNotes] = useState("");
-  const [measurements, setMeasurements] = useState([]);
-  const [schedules, setSchedules] = useState([]);
-  const [message, setMessage] = useState("");
+  const [loading, setLoading] = useState(true);
+  const [measure, setMeasure] = useState(EMPTY_MEASURE);
+  const [session, setSession] = useState(EMPTY_SESSION);
+  const [measureMsg, setMeasureMsg] = useState(null);
+  const [sessionMsg, setSessionMsg] = useState(null);
+  const [metric, setMetric] = useState("weight");
+  const [sessionTab, setSessionTab] = useState("upcoming");
 
-  useEffect(() => {
-    fetchClient();
-    fetchMeasurements();
-    fetchSchedules();
-  }, [clientId]);
-
-  const fetchClient = async () => {
+  const loadClient = async (id, uid) => {
     try {
-      const docRef = doc(db, "clients", clientId);
-      const docSnap = await getDoc(docRef);
-      if (docSnap.exists()) {
-        setClient({ id: docSnap.id, ...docSnap.data() });
-      }
+      setClient(await fetchClientWithData(id, uid));
     } catch (error) {
       console.error("Error fetching client:", error);
+      setClient(null);
+    } finally {
+      setLoading(false);
     }
   };
 
-  const fetchMeasurements = async () => {
+  useEffect(() => {
+    loadClient(clientId, user.uid);
+  }, [clientId, user]);
+
+  const height = parseFloat(measure.height);
+  const weight = parseFloat(measure.weight);
+  const liveBmi = height && weight ? (weight / (height / 100) ** 2).toFixed(1) : "";
+
+  const handleSaveMeasurement = async (e) => {
+    e.preventDefault();
+    setMeasureMsg(null);
+    if (!measure.height || !measure.weight) {
+      setMeasureMsg({ type: "error", text: "الرجاء إدخال الطول والوزن." });
+      return;
+    }
     try {
-      const snapshot = await getDocs(
-        collection(db, "clients", clientId, "measurements")
+      const data = Object.fromEntries(
+        MEASURE_FIELDS.map(({ key }) => [key, measure[key] ? Number(measure[key]) : null])
       );
-      const data = snapshot.docs.map((d) => ({
-        id: d.id,
-        ...d.data(),
-      }));
-      setMeasurements(data);
-    } catch (error) {
-      console.error("Error fetching measurements:", error);
-    }
-  };
-
-  const fetchSchedules = async () => {
-    try {
-      const snapshot = await getDocs(
-        collection(db, "clients", clientId, "schedules")
-      );
-      const data = snapshot.docs.map((d) => ({
-        id: d.id,
-        ...d.data(),
-      }));
-      setSchedules(data);
-    } catch (error) {
-      console.error("Error fetching schedules:", error);
-    }
-  };
-
-  const bmi = (() => {
-    const w = parseFloat(weight);
-    const h = parseFloat(height) / 100;
-    if (!w || !h) return "";
-    return (w / (h * h)).toFixed(2);
-  })();
-
-  const handleSaveMeasurement = async () => {
-    try {
-      if (!height || !weight) {
-        setMessage("الرجاء إدخال الطول والوزن.");
-        return;
-      }
-      await addDoc(collection(db, "clients", clientId, "measurements"), {
-        height: Number(height),
-        weight: Number(weight),
-        hip: hip ? Number(hip) : null,
-        waist: waist ? Number(waist) : null,
-        chest: chest ? Number(chest) : null,
-        hands: hands ? Number(hands) : null,
-        stomach: stomach ? Number(stomach) : null,
-        bmi: bmi ? Number(bmi) : null,
-        createdAt: serverTimestamp(),
-      });
-      setHeight("");
-      setWeight("");
-      setHip("");
-      setWaist("");
-      setChest("");
-      setHands("");
-      setStomach("");
-      setMessage("تم حفظ القياسات بنجاح.");
-      fetchMeasurements();
+      await addMeasurement(clientId, { ...data, bmi: Number(liveBmi) });
+      setMeasure(EMPTY_MEASURE);
+      setMeasureMsg({ type: "success", text: "تم حفظ القياسات بنجاح." });
+      await loadClient(clientId, user.uid);
     } catch (error) {
       console.error("Error saving measurement:", error);
-      setMessage("فشل في حفظ القياسات.");
+      setMeasureMsg({ type: "error", text: "فشل في حفظ القياسات." });
     }
   };
 
-  const handleSaveSchedule = async () => {
+  const handleSaveSession = async (e) => {
+    e.preventDefault();
+    setSessionMsg(null);
+    if (!session.date || !session.trainingFocus.trim()) {
+      setSessionMsg({ type: "error", text: "الرجاء تحديد التاريخ ونوع التدريب." });
+      return;
+    }
     try {
-      if (!scheduleDate || !trainingFocus) {
-        setMessage("الرجاء تحديد التاريخ ونوع التدريب.");
-        return;
-      }
-      await addDoc(collection(db, "clients", clientId, "schedules"), {
-        date: scheduleDate,
-        trainingFocus,
-        trainingTime,
-        notes: scheduleNotes,
-        createdAt: serverTimestamp(),
-      });
-      setScheduleDate("");
-      setTrainingFocus("");
-      setTrainingTime("");
-      setScheduleNotes("");
-      setMessage("تم حفظ جلسة التدريب بنجاح.");
-      fetchSchedules();
+      await addSession(clientId, session);
+      setSession(EMPTY_SESSION);
+      setSessionMsg({ type: "success", text: "تمت إضافة الجلسة بنجاح." });
+      await loadClient(clientId, user.uid);
     } catch (error) {
-      console.error("Error saving schedule:", error);
-      setMessage("فشل في حفظ جلسة التدريب.");
+      console.error("Error saving session:", error);
+      setSessionMsg({ type: "error", text: "فشل في حفظ الجلسة." });
     }
   };
 
-  const sortedSchedules = [...schedules].sort((a, b) => {
-    if (!a.date) return 1;
-    if (!b.date) return -1;
-    const dateA = new Date(a.date + "T00:00:00").getTime();
-    const dateB = new Date(b.date + "T00:00:00").getTime();
-    return dateA - dateB;
-  });
+  const handleStatus = async (item, status) => {
+    try {
+      await setSessionStatus(clientId, item.id, status);
+      setClient((prev) => ({
+        ...prev,
+        schedules: prev.schedules.map((s) => (s.id === item.id ? { ...s, status } : s)),
+      }));
+    } catch (error) {
+      console.error("Error updating attendance:", error);
+      setSessionMsg({ type: "error", text: "تعذّر تحديث الحضور." });
+    }
+  };
 
-  const sortedMeasurements = [...measurements].sort((a, b) => {
-    if (!a.createdAt) return 1;
-    if (!b.createdAt) return -1;
-    const secA = a.createdAt.seconds ?? 0;
-    const secB = b.createdAt.seconds ?? 0;
-    return secA - secB;
-  });
+  if (loading) return <Spinner />;
+
+  if (!client) {
+    return (
+      <div className="page">
+        <Link to="/clients" className="back-link">
+          <ArrowIcon size={18} /> العودة إلى المتدربين
+        </Link>
+        <p className="empty">لم يتم العثور على هذا المتدرب.</p>
+      </div>
+    );
+  }
+
+  const todayKey = toDateKey();
+  const measurements = sortMeasurements(client.measurements);
+  const latest = measurements[measurements.length - 1];
+  const weightChange = metricChange(measurements, "weight");
+  const attendance = attendanceStats(client.schedules);
+  const category = bmiCategory(latest?.bmi);
+
+  const activeMetric = METRICS.find((m) => m.key === metric);
+  const metricPoints = measurements
+    .filter((m) => m[metric] != null)
+    .map((m) => ({ date: tsToDate(m.createdAt), value: m[metric] }));
+  const metricStats = metricChange(measurements, metric);
+
+  const upcomingSessions = sortSessions(
+    client.schedules.filter((s) => !s.date || s.date >= todayKey)
+  );
+  const pastSessions = sortSessions(
+    client.schedules.filter((s) => s.date && s.date < todayKey),
+    "desc"
+  );
+  const shownSessions = sessionTab === "upcoming" ? upcomingSessions : pastSessions;
 
   return (
-    <div style={styles.page}>
-      <div style={styles.container}>
+    <div className="page">
+      <Link to="/clients" className="back-link">
+        <ArrowIcon size={18} /> العودة إلى المتدربين
+      </Link>
 
-        <Link to="/clients" style={styles.backButton}>
-          → العودة إلى العملاء
-        </Link>
+      <section className="hero">
+        <span className="avatar avatar--lg">{initial(client.name)}</span>
+        <div className="session-main">
+          <h1 className="hero-name">{client.name}</h1>
+          <div className="hero-meta">
+            <span className="badge">العمر: {client.age ?? "--"}</span>
+            <span className="badge">الهدف: {client.goal || "--"}</span>
+            {category && (
+              <span className={`badge badge--${category.tone}`}>{category.label}</span>
+            )}
+          </div>
+          {client.notes && <p className="hero-notes">{client.notes}</p>}
+        </div>
+      </section>
 
-        {client && (
-          <div style={styles.heroCard}>
-            <h1 style={styles.heroTitle}>{client.name}</h1>
-            <p style={styles.heroSubtitle}>
-              العمر: {client.age ?? "--"} | الهدف: {client.goal || "--"}
-            </p>
-            <p style={styles.heroNotes}>
-              {client.notes || "لا توجد ملاحظات بعد."}
-            </p>
+      <section className="stats-grid">
+        <StatCard
+          tone="accent"
+          icon={<ActivityIcon />}
+          label="الوزن الحالي"
+          value={latest?.weight ?? "--"}
+          unit={latest?.weight ? "كغ" : ""}
+          hint={latest ? `آخر قياس: ${formatDate(tsToDate(latest.createdAt))}` : "لا توجد قياسات"}
+        />
+        <StatCard
+          tone="blue"
+          icon={<TrendIcon />}
+          label="التغيير منذ البداية"
+          value={<Delta value={weightChange?.diff ?? null} unit="كغ" />}
+          hint={weightChange ? `بدأ بوزن ${weightChange.first} كغ` : "--"}
+        />
+        <StatCard
+          tone="green"
+          icon={<CalendarIcon />}
+          label="نسبة الحضور"
+          value={attendance.rate ?? "--"}
+          unit={attendance.rate != null ? "%" : ""}
+          hint={`${attendance.done} حضور · ${attendance.missed} غياب`}
+        />
+        <StatCard
+          tone="orange"
+          icon={<FlameIcon />}
+          label="سلسلة الحضور"
+          value={attendance.streak}
+          unit="جلسة"
+          hint="جلسات متتالية بدون غياب"
+        />
+      </section>
+
+      <section className="card">
+        <div className="card-header">
+          <div>
+            <h2 className="card-title">
+              <TrendIcon /> منحنى التقدم
+            </h2>
+            <p className="card-subtitle">تابع تغيّر القياسات مع الوقت.</p>
+          </div>
+          <div className="tabs">
+            {METRICS.map((m) => (
+              <button
+                key={m.key}
+                className={`tab${metric === m.key ? " active" : ""}`}
+                onClick={() => setMetric(m.key)}
+              >
+                {m.label}
+              </button>
+            ))}
+          </div>
+        </div>
+
+        {metricStats && (
+          <div className="chart-summary">
+            <div className="metric">
+              <div className="metric-value">
+                {metricStats.first} {activeMetric.unit}
+              </div>
+              <div className="metric-label">البداية</div>
+            </div>
+            <div className="metric">
+              <div className="metric-value">
+                {metricStats.last} {activeMetric.unit}
+              </div>
+              <div className="metric-label">الحالي</div>
+            </div>
+            <div className="metric">
+              <div className="metric-value">
+                <Delta value={metricStats.diff} unit={activeMetric.unit} />
+              </div>
+              <div className="metric-label">التغيير</div>
+            </div>
           </div>
         )}
 
-        {message && <p style={styles.message}>{message}</p>}
+        <ProgressChart points={metricPoints} unit={activeMetric.unit} />
+      </section>
 
-        <div style={styles.card}>
-          <h2 style={styles.sectionTitle}>إضافة قياسات</h2>
-          <div style={styles.formGrid}>
-            <input
-              type="number"
-              placeholder="الطول (سم)"
-              value={height}
-              onChange={(e) => setHeight(e.target.value)}
-              style={styles.input}
-            />
-            <input
-              type="number"
-              placeholder="الوزن (كغ)"
-              value={weight}
-              onChange={(e) => setWeight(e.target.value)}
-              style={styles.input}
-            />
-            <input
-              type="number"
-              placeholder="الورك"
-              value={hip}
-              onChange={(e) => setHip(e.target.value)}
-              style={styles.input}
-            />
-            <input
-              type="number"
-              placeholder="الخصر"
-              value={waist}
-              onChange={(e) => setWaist(e.target.value)}
-              style={styles.input}
-            />
-            <input
-              type="number"
-              placeholder="الصدر"
-              value={chest}
-              onChange={(e) => setChest(e.target.value)}
-              style={styles.input}
-            />
-            <input
-              type="number"
-              placeholder="الذراعين"
-              value={hands}
-              onChange={(e) => setHands(e.target.value)}
-              style={styles.input}
-            />
-            <input
-              type="number"
-              placeholder="البطن"
-              value={stomach}
-              onChange={(e) => setStomach(e.target.value)}
-              style={styles.input}
-            />
+      <div className="grid-2">
+        <form className="card" onSubmit={handleSaveMeasurement}>
+          <div className="card-header">
+            <h2 className="card-title">
+              <ActivityIcon /> قياس جديد
+            </h2>
           </div>
-          <div style={styles.bmiBox}>
-            <strong>مؤشر كتلة الجسم:</strong> {bmi || "--"}
-          </div>
-          <button style={styles.button} onClick={handleSaveMeasurement}>
-            حفظ القياسات
-          </button>
-        </div>
-
-        <div style={styles.card}>
-          <h2 style={styles.sectionTitle}>إضافة يوم تدريب</h2>
-          <div style={styles.formGrid}>
-            <input
-              type="date"
-              value={scheduleDate}
-              onChange={(e) => setScheduleDate(e.target.value)}
-              style={styles.input}
-            />
-            <input
-              type="text"
-              placeholder="نوع التدريب (مثال: أرجل)"
-              value={trainingFocus}
-              onChange={(e) => setTrainingFocus(e.target.value)}
-              style={styles.input}
-            />
-            <input
-              type="text"
-              placeholder="وقت التدريب / الساعات"
-              value={trainingTime}
-              onChange={(e) => setTrainingTime(e.target.value)}
-              style={styles.input}
-            />
-            <textarea
-              placeholder="ملاحظات"
-              value={scheduleNotes}
-              onChange={(e) => setScheduleNotes(e.target.value)}
-              style={styles.textarea}
-            />
-          </div>
-          <button style={styles.button} onClick={handleSaveSchedule}>
-            حفظ يوم التدريب
-          </button>
-        </div>
-
-        <div style={styles.card}>
-          <h2 style={styles.sectionTitle}>جدول التدريب</h2>
-          {sortedSchedules.length === 0 ? (
-            <p style={styles.emptyText}>لا توجد أيام تدريب بعد.</p>
-          ) : (
-            <div style={styles.scheduleGrid}>
-              {sortedSchedules.map((item) => (
-                <div key={item.id} style={styles.scheduleCard}>
-                  <div style={styles.scheduleDate}>{item.date || "--"}</div>
-                  <div style={styles.scheduleFocus}>
-                    {item.trainingFocus || "--"}
-                  </div>
-                  <div style={styles.scheduleTime}>
-                    الوقت: {item.trainingTime || "--"}
-                  </div>
-                  <div style={styles.scheduleNotes}>
-                    {item.notes || "لا توجد ملاحظات"}
-                  </div>
-                </div>
-              ))}
+          <div className="form-grid">
+            {MEASURE_FIELDS.map(({ key, label }) => (
+              <div className="field" key={key}>
+                <label>{label}</label>
+                <input
+                  className="input"
+                  type="number"
+                  step="0.1"
+                  value={measure[key]}
+                  onChange={(e) => setMeasure((prev) => ({ ...prev, [key]: e.target.value }))}
+                />
+              </div>
+            ))}
+            <div className="field">
+              <label>مؤشر كتلة الجسم</label>
+              <div className="input">{liveBmi || "--"}</div>
             </div>
-          )}
-        </div>
+          </div>
+          <div className="form-actions">
+            <button className="btn btn-primary" type="submit">
+              حفظ القياسات
+            </button>
+            <Notice message={measureMsg} />
+          </div>
+        </form>
 
-        <div style={styles.card}>
-          <h2 style={styles.sectionTitle}>القياسات</h2>
-          {sortedMeasurements.length === 0 ? (
-            <p style={styles.emptyText}>لا توجد قياسات بعد.</p>
-          ) : (
-            <div style={styles.measurementsGrid}>
-              {sortedMeasurements.map((item) => (
-                <div key={item.id} style={styles.measurementCard}>
-                  <p style={styles.measureText}>
-                    <strong>الطول:</strong> {item.height ?? "--"} سم
-                  </p>
-                  <p style={styles.measureText}>
-                    <strong>الوزن:</strong> {item.weight ?? "--"} كغ
-                  </p>
-                  <p style={styles.measureText}>
-                    <strong>الورك:</strong> {item.hip ?? "--"}
-                  </p>
-                  <p style={styles.measureText}>
-                    <strong>الخصر:</strong> {item.waist ?? "--"}
-                  </p>
-                  <p style={styles.measureText}>
-                    <strong>الصدر:</strong> {item.chest ?? "--"}
-                  </p>
-                  <p style={styles.measureText}>
-                    <strong>الذراعين:</strong> {item.hands ?? "--"}
-                  </p>
-                  <p style={styles.measureText}>
-                    <strong>البطن:</strong> {item.stomach ?? "--"}
-                  </p>
-                  <p style={styles.measureText}>
-                    <strong>مؤشر كتلة الجسم:</strong> {item.bmi ?? "--"}
-                  </p>
-                </div>
-              ))}
+        <form className="card" onSubmit={handleSaveSession}>
+          <div className="card-header">
+            <h2 className="card-title">
+              <DumbbellIcon /> جلسة تدريب جديدة
+            </h2>
+          </div>
+          <div className="form-grid">
+            <div className="field">
+              <label>التاريخ</label>
+              <input
+                className="input"
+                type="date"
+                value={session.date}
+                onChange={(e) => setSession((prev) => ({ ...prev, date: e.target.value }))}
+              />
             </div>
-          )}
-        </div>
-
+            <div className="field">
+              <label>الوقت</label>
+              <input
+                className="input"
+                type="time"
+                value={session.trainingTime}
+                onChange={(e) =>
+                  setSession((prev) => ({ ...prev, trainingTime: e.target.value }))
+                }
+              />
+            </div>
+            <div className="field full">
+              <label>نوع التدريب</label>
+              <input
+                className="input"
+                list="focus-options"
+                placeholder="مثال: أرجل"
+                value={session.trainingFocus}
+                onChange={(e) =>
+                  setSession((prev) => ({ ...prev, trainingFocus: e.target.value }))
+                }
+              />
+              <datalist id="focus-options">
+                {FOCUS_OPTIONS.map((o) => (
+                  <option key={o} value={o} />
+                ))}
+              </datalist>
+            </div>
+            <div className="field full">
+              <label>ملاحظات</label>
+              <textarea
+                className="input"
+                placeholder="التمارين، الأوزان، عدد التكرارات..."
+                value={session.notes}
+                onChange={(e) => setSession((prev) => ({ ...prev, notes: e.target.value }))}
+              />
+            </div>
+          </div>
+          <div className="form-actions">
+            <button className="btn btn-primary" type="submit">
+              إضافة الجلسة
+            </button>
+            <Notice message={sessionMsg} />
+          </div>
+        </form>
       </div>
+
+      <section className="card">
+        <div className="card-header">
+          <h2 className="card-title">
+            <CalendarIcon /> جلسات التدريب
+          </h2>
+          <div className="tabs">
+            <button
+              className={`tab${sessionTab === "upcoming" ? " active" : ""}`}
+              onClick={() => setSessionTab("upcoming")}
+            >
+              القادمة ({upcomingSessions.length})
+            </button>
+            <button
+              className={`tab${sessionTab === "past" ? " active" : ""}`}
+              onClick={() => setSessionTab("past")}
+            >
+              السابقة ({pastSessions.length})
+            </button>
+          </div>
+        </div>
+        {shownSessions.length === 0 ? (
+          <p className="empty">
+            {sessionTab === "upcoming" ? "لا توجد جلسات قادمة." : "لا توجد جلسات سابقة."}
+          </p>
+        ) : (
+          <div className="session-list">
+            {shownSessions.map((s) => (
+              <SessionRow
+                key={s.id}
+                session={s}
+                todayKey={todayKey}
+                onStatus={handleStatus}
+                showClient={false}
+              />
+            ))}
+          </div>
+        )}
+      </section>
+
+      <section className="card">
+        <div className="card-header">
+          <h2 className="card-title">
+            <ActivityIcon /> سجل القياسات
+          </h2>
+          <span className="count-pill">{measurements.length}</span>
+        </div>
+        {measurements.length === 0 ? (
+          <p className="empty">لا توجد قياسات بعد.</p>
+        ) : (
+          <div className="table-wrap">
+            <table className="table">
+              <thead>
+                <tr>
+                  <th>التاريخ</th>
+                  <th>الوزن</th>
+                  <th>BMI</th>
+                  <th>الطول</th>
+                  <th>الخصر</th>
+                  <th>الورك</th>
+                  <th>الصدر</th>
+                  <th>الذراعين</th>
+                  <th>البطن</th>
+                </tr>
+              </thead>
+              <tbody>
+                {[...measurements].reverse().map((m) => (
+                  <tr key={m.id}>
+                    <td>{formatDate(tsToDate(m.createdAt))}</td>
+                    <td className="strong">{m.weight ?? "--"}</td>
+                    <td>{m.bmi ?? "--"}</td>
+                    <td>{m.height ?? "--"}</td>
+                    <td>{m.waist ?? "--"}</td>
+                    <td>{m.hip ?? "--"}</td>
+                    <td>{m.chest ?? "--"}</td>
+                    <td>{m.hands ?? "--"}</td>
+                    <td>{m.stomach ?? "--"}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </section>
     </div>
   );
 }
-const styles = {
-  page: {
-    minHeight: "100vh",
-    background: "linear-gradient(180deg, #eef2ff 0%, #f8fafc 100%)",
-    padding: "32px 20px",
-  },
-  container: {
-    width: "100%",
-    maxWidth: "1000px",
-    margin: "0 auto",
-  },
-  backButton: {
-    display: "inline-block",
-    marginBottom: "18px",
-    textDecoration: "none",
-    color: "#2563eb",
-    fontWeight: "700",
-    fontSize: "15px",
-  },
-  heroCard: {
-    background: "linear-gradient(135deg, #2563eb, #7c3aed)",
-    color: "white",
-    borderRadius: "24px",
-    padding: "28px",
-    marginBottom: "24px",
-    boxShadow: "0 10px 30px rgba(37, 99, 235, 0.22)",
-  },
-  heroTitle: {
-    margin: 0,
-    fontSize: "32px",
-    fontWeight: "700",
-  },
-  heroSubtitle: {
-    marginTop: "10px",
-    marginBottom: "10px",
-    fontSize: "16px",
-    opacity: 0.95,
-  },
-  heroNotes: {
-    margin: 0,
-    fontSize: "14px",
-    lineHeight: 1.7,
-    opacity: 0.95,
-  },
-  card: {
-    background: "white",
-    padding: "24px",
-    borderRadius: "22px",
-    marginBottom: "24px",
-    boxShadow: "0 8px 24px rgba(15, 23, 42, 0.08)",
-  },
-  sectionTitle: {
-    marginTop: 0,
-    marginBottom: "18px",
-    color: "#0f172a",
-    fontSize: "22px",
-  },
-  formGrid: {
-    display: "grid",
-    gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))",
-    gap: "16px",
-    marginBottom: "16px",
-  },
-  input: {
-    width: "100%",
-    padding: "14px 16px",
-    borderRadius: "14px",
-    border: "1px solid #cbd5e1",
-    background: "#ffffff",
-    fontSize: "15px",
-    outline: "none",
-  },
-  textarea: {
-    width: "100%",
-    padding: "14px 16px",
-    borderRadius: "14px",
-    border: "1px solid #cbd5e1",
-    background: "#ffffff",
-    minHeight: "110px",
-    fontSize: "15px",
-    outline: "none",
-    resize: "vertical",
-    gridColumn: "1 / -1",
-  },
-  button: {
-    background: "linear-gradient(135deg, #2563eb, #7c3aed)",
-    color: "white",
-    border: "none",
-    borderRadius: "14px",
-    padding: "14px 22px",
-    fontSize: "15px",
-    fontWeight: "700",
-    cursor: "pointer",
-    boxShadow: "0 8px 18px rgba(37, 99, 235, 0.22)",
-  },
-  bmiBox: {
-    padding: "16px",
-    borderRadius: "16px",
-    background: "#eff6ff",
-    color: "#1e3a8a",
-    marginBottom: "16px",
-    fontWeight: "700",
-  },
-  message: {
-    marginBottom: "18px",
-    color: "#16a34a",
-    fontWeight: "700",
-  },
-  emptyText: {
-    color: "#64748b",
-  },
-  scheduleGrid: {
-    display: "grid",
-    gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))",
-    gap: "18px",
-    marginTop: "16px",
-  },
-  scheduleCard: {
-    background: "linear-gradient(180deg, #ffffff 0%, #eff6ff 100%)",
-    border: "1px solid #bfdbfe",
-    borderRadius: "18px",
-    padding: "18px",
-    minHeight: "180px",
-    boxShadow: "0 8px 18px rgba(37, 99, 235, 0.08)",
-    display: "flex",
-    flexDirection: "column",
-    justifyContent: "space-between",
-  },
-  scheduleDate: {
-    fontSize: "14px",
-    fontWeight: "700",
-    color: "#2563eb",
-    marginBottom: "10px",
-  },
-  scheduleFocus: {
-    fontSize: "20px",
-    fontWeight: "700",
-    color: "#0f172a",
-    marginBottom: "8px",
-  },
-  scheduleTime: {
-    fontSize: "14px",
-    color: "#475569",
-    marginBottom: "10px",
-  },
-  scheduleNotes: {
-    fontSize: "14px",
-    color: "#334155",
-    lineHeight: 1.6,
-  },
-  measurementsGrid: {
-    display: "grid",
-    gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))",
-    gap: "18px",
-  },
-  measurementCard: {
-    background: "linear-gradient(180deg, #ffffff 0%, #f8fafc 100%)",
-    border: "1px solid #e2e8f0",
-    borderRadius: "18px",
-    padding: "18px",
-    boxShadow: "0 8px 20px rgba(15, 23, 42, 0.06)",
-  },
-  measureText: {
-    margin: "0 0 10px 0",
-    fontSize: "14px",
-    color: "#334155",
-    lineHeight: 1.6,
-  },
-};
 
 export default ClientDetailsPage;
