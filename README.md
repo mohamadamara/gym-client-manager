@@ -1,16 +1,47 @@
-# React + Vite
+# Gym Client Manager
 
-This template provides a minimal setup to get React working in Vite with HMR and some ESLint rules.
+A web app for personal trainers to manage their clients, track body measurements over time, and plan training sessions.
 
-Currently, two official plugins are available:
+**Live:** https://gym-client-manager.vercel.app (accounts are created by the owner; public sign-up is disabled)
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
+## Features
 
-## React Compiler
+- **Secure login** with Firebase Authentication (email and password).
+- **Clients**: add clients, edit their details, and open a full client profile.
+- **Progress tracking**: record weight and other measurements, and see the progress on a chart.
+- **Appointments**: plan and view training sessions (schedules) for each client.
+- **Dashboard**: quick stats about clients and upcoming sessions.
 
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
+## Tech stack
 
-## Expanding the ESLint configuration
+- React + Vite, React Router
+- Firebase Authentication and Cloud Firestore
+- Deployed on Vercel
 
-If you are developing a production application, we recommend using TypeScript with type-aware lint rules enabled. Check out the [TS template](https://github.com/vitejs/vite/tree/main/packages/create-vite/template-react-ts) for information on how to integrate TypeScript and [`typescript-eslint`](https://typescript-eslint.io) in your project.
+## Security
+
+- Firestore rules deny everything by default (`firestore.rules`).
+- Each client document stores an `ownerId`. A trainer can only read, create, update or delete their own clients, and `ownerId` can never be changed.
+- Measurements and schedules are sub-collections, checked against the parent client's owner.
+- Firebase config values in the browser are public by design. The real protection is the security rules above.
+
+## Run locally
+
+```bash
+npm install
+npm run dev
+```
+
+To run it on your own Firebase project, replace the values in `src/services/firebase.js` with your project's web config.
+
+Deploy the security rules to your Firebase project:
+
+```bash
+firebase deploy --only firestore:rules
+```
+
+## Author
+
+Mohamad Amara, Information Systems student (Cybersecurity), University of Haifa.
+
+© Mohamad Amara. All rights reserved. The code is shared for viewing only.
