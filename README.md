@@ -2,7 +2,6 @@
 
 A web app for personal trainers to manage their clients, track body measurements over time, and plan training sessions.
 
-**Live:** https://gym-client-manager.vercel.app (accounts are created by the owner; public sign-up is disabled)
 
 ## Features
 
