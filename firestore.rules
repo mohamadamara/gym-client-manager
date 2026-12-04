@@ -1,0 +1,48 @@
+rules_version = '2';
+
+// Security rules for Gym Client Manager.
+// Each coach can only read and change their own clients and those clients' data.
+// Deploy with: firebase deploy --only firestore:rules
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Deny everything that is not explicitly allowed below.
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    // True when the signed-in coach owns the client document `clientId`.
+    function ownsClient(clientId) {
+      return isSignedIn() &&
+        get(/databases/$(database)/documents/clients/$(clientId)).data.ownerId == request.auth.uid;
+    }
+
+    match /clients/{clientId} {
+      // Reads and queries: only the coach who owns the client.
+      // Queries must filter on ownerId == uid (the app already does this).
+      allow read: if isSignedIn() && resource.data.ownerId == request.auth.uid;
+
+      // A coach can only create clients that belong to themselves.
+      allow create: if isSignedIn() && request.resource.data.ownerId == request.auth.uid;
+
+      // Updates cannot move a client to another coach.
+      allow update: if isSignedIn()
+        && resource.data.ownerId == request.auth.uid
+        && request.resource.data.ownerId == request.auth.uid;
+
+      allow delete: if isSignedIn() && resource.data.ownerId == request.auth.uid;
+
+      // Measurements and schedules inherit the owner check from the parent client.
+      match /measurements/{measurementId} {
+        allow read, write: if ownsClient(clientId);
+      }
+      match /schedules/{sessionId} {
+        allow read, write: if ownsClient(clientId);
+      }
+    }
+  }
+}
