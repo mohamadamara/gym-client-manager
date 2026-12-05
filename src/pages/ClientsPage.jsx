@@ -14,8 +14,11 @@ import {
   nextSessionFor,
   sortMeasurements,
 } from "../utils/stats";
+import { CURRENCY, subscriptionStatus } from "../utils/payments";
+import { checkClient } from "../utils/validation";
 import Notice from "../components/Notice";
 import Spinner from "../components/Spinner";
+import SubscriptionBadge from "../components/SubscriptionBadge";
 import { Delta } from "../components/StatCard";
 import {
   CalendarIcon,
@@ -30,6 +33,8 @@ const EMPTY_FORM = {
   name: "",
   age: "",
   goal: "",
+  phone: "",
+  monthlyFee: "",
   notes: "",
   nextMeetingDate: "",
   nextMeetingTime: "",
@@ -66,8 +71,9 @@ function ClientsPage() {
   const handleAddClient = async (e) => {
     e.preventDefault();
     setMessage(null);
-    if (!form.name.trim()) {
-      setMessage({ type: "error", text: "اسم المتدرب مطلوب." });
+    const problem = checkClient(form);
+    if (problem) {
+      setMessage({ type: "error", text: problem });
       return;
     }
     setSaving(true);
@@ -76,6 +82,8 @@ function ClientsPage() {
         ...form,
         name: form.name.trim(),
         age: form.age ? Number(form.age) : null,
+        phone: form.phone.trim(),
+        monthlyFee: form.monthlyFee ? Number(form.monthlyFee) : null,
       });
       setForm(EMPTY_FORM);
       setShowForm(false);
@@ -123,6 +131,7 @@ function ClientsPage() {
         weight: metricChange(measurements, "weight"),
         attendance: attendanceStats(client.schedules),
         next: nextSessionFor(client, todayKey),
+        subscription: subscriptionStatus(client.payments, todayKey),
       };
     })
     .sort((a, b) => {
@@ -192,6 +201,26 @@ function ClientsPage() {
               />
             </div>
             <div className="field">
+              <label>رقم الهاتف (واتساب)</label>
+              <input
+                className="input ltr"
+                type="tel"
+                placeholder="05X-XXX-XXXX"
+                value={form.phone}
+                onChange={updateField("phone")}
+              />
+            </div>
+            <div className="field">
+              <label>الاشتراك الشهري ({CURRENCY})</label>
+              <input
+                className="input"
+                type="number"
+                placeholder="مثال: 250"
+                value={form.monthlyFee}
+                onChange={updateField("monthlyFee")}
+              />
+            </div>
+            <div className="field">
               <label>تاريخ الموعد الأول</label>
               <input
                 className="input"
@@ -247,7 +276,7 @@ function ClientsPage() {
         </p>
       ) : (
         <div className="client-grid">
-          {visibleClients.map(({ client, weight, attendance, next }) => (
+          {visibleClients.map(({ client, weight, attendance, next, subscription }) => (
             <Link key={client.id} to={`/clients/${client.id}`} className="client-card">
               <div className="client-card-top">
                 <span className="avatar">{initial(client.name)}</span>
@@ -257,6 +286,7 @@ function ClientsPage() {
                     <TargetIcon size={14} /> {client.goal || "بدون هدف محدد"}
                   </p>
                 </div>
+                <SubscriptionBadge status={subscription} />
               </div>
 
               <div className="client-metrics">

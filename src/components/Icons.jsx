@@ -72,6 +72,30 @@ export const ClockIcon = makeIcon(
   </>
 );
 export const ArrowIcon = makeIcon(<path d="M5 12h14M12 5l7 7-7 7" />);
+export const MessageIcon = makeIcon(
+  <path d="M7.9 20A9 9 0 1 0 4 16.1L2 22z" />
+);
+export const WalletIcon = makeIcon(
+  <>
+    <path d="M19 7V4a1 1 0 0 0-1-1H5a2 2 0 0 0 0 4h15a1 1 0 0 1 1 1v4h-3a2 2 0 0 0 0 4h3a1 1 0 0 0 1-1v-2a1 1 0 0 0-1-1" />
+    <path d="M3 5v14a2 2 0 0 0 2 2h15a1 1 0 0 0 1-1v-4" />
+  </>
+);
+export const PhoneIcon = makeIcon(
+  <path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72c.13.96.36 1.9.7 2.81a2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45c.91.34 1.85.57 2.81.7A2 2 0 0 1 22 16.92z" />
+);
+export const PlayIcon = makeIcon(
+  <>
+    <circle cx="12" cy="12" r="10" />
+    <path d="m10 8 6 4-6 4z" />
+  </>
+);
+export const BellIcon = makeIcon(
+  <path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9M10.3 21a1.94 1.94 0 0 0 3.4 0" />
+);
+export const EditIcon = makeIcon(
+  <path d="M12 20h9M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4z" />
+);
 export const TargetIcon = makeIcon(
   <>
     <circle cx="12" cy="12" r="10" />

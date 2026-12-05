@@ -5,10 +5,10 @@ import { auth } from "../services/firebase";
 import { useAuth } from "../context/auth";
 import Notice from "../components/Notice";
 import Spinner from "../components/Spinner";
-import { DumbbellIcon } from "../components/Icons";
+import { DumbbellIcon, PlayIcon } from "../components/Icons";
 
 function LoginPage() {
-  const { user, loading } = useAuth();
+  const { user, loading, startDemo } = useAuth();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState(null);
@@ -73,6 +73,19 @@ function LoginPage() {
 
         <button type="submit" className="btn btn-primary" disabled={submitting}>
           {submitting ? "جاري الدخول..." : "تسجيل الدخول"}
+        </button>
+
+        <div className="login-divider">أو</div>
+
+        <button
+          type="button"
+          className="btn btn-ghost"
+          onClick={() => {
+            startDemo();
+            navigate("/dashboard", { replace: true });
+          }}
+        >
+          <PlayIcon size={18} /> جرّب وضع العرض (بيانات تجريبية)
         </button>
       </form>
     </div>

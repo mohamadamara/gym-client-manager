@@ -1,13 +1,16 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { useAuth } from "../context/auth";
 import {
   addMeasurement,
   addSession,
+  deleteRecord,
   fetchClientWithData,
   setSessionStatus,
+  updateRecord,
 } from "../services/clients";
-import { formatDate, toDateKey, tsToDate } from "../utils/date";
+import { formatDate, formatDateKey, toDateKey, tsToDate } from "../utils/date";
+import { checkMeasurement, checkSession } from "../utils/validation";
 import {
   attendanceStats,
   bmiCategory,
@@ -16,8 +19,11 @@ import {
   sortMeasurements,
   sortSessions,
 } from "../utils/stats";
+import ClientInfoForm from "../components/ClientInfoForm";
 import Notice from "../components/Notice";
 import ProgressChart from "../components/ProgressChart";
+import RowActions from "../components/RowActions";
+import SubscriptionCard from "../components/SubscriptionCard";
 import SessionRow from "../components/SessionRow";
 import Spinner from "../components/Spinner";
 import StatCard, { Delta } from "../components/StatCard";
@@ -26,7 +32,9 @@ import {
   ArrowIcon,
   CalendarIcon,
   DumbbellIcon,
+  EditIcon,
   FlameIcon,
+  PhoneIcon,
   TrendIcon,
 } from "../components/Icons";
 
@@ -63,6 +71,11 @@ function ClientDetailsPage() {
   const [session, setSession] = useState(EMPTY_SESSION);
   const [measureMsg, setMeasureMsg] = useState(null);
   const [sessionMsg, setSessionMsg] = useState(null);
+  const [editing, setEditing] = useState(false);
+  const [editingMeasureId, setEditingMeasureId] = useState(null);
+  const [editingSessionId, setEditingSessionId] = useState(null);
+  const measureFormRef = useRef(null);
+  const sessionFormRef = useRef(null);
   const [metric, setMetric] = useState("weight");
   const [sessionTab, setSessionTab] = useState("upcoming");
 
@@ -88,17 +101,29 @@ function ClientDetailsPage() {
   const handleSaveMeasurement = async (e) => {
     e.preventDefault();
     setMeasureMsg(null);
-    if (!measure.height || !measure.weight) {
-      setMeasureMsg({ type: "error", text: "الرجاء إدخال الطول والوزن." });
+    const problem = checkMeasurement(measure);
+    if (problem) {
+      setMeasureMsg({ type: "error", text: problem });
       return;
     }
     try {
       const data = Object.fromEntries(
         MEASURE_FIELDS.map(({ key }) => [key, measure[key] ? Number(measure[key]) : null])
       );
-      await addMeasurement(clientId, { ...data, bmi: Number(liveBmi) });
+      if (editingMeasureId) {
+        await updateRecord(clientId, "measurements", editingMeasureId, {
+          ...data,
+          bmi: Number(liveBmi),
+        });
+      } else {
+        await addMeasurement(clientId, { ...data, bmi: Number(liveBmi) });
+      }
       setMeasure(EMPTY_MEASURE);
-      setMeasureMsg({ type: "success", text: "تم حفظ القياسات بنجاح." });
+      setMeasureMsg({
+        type: "success",
+        text: editingMeasureId ? "تم تعديل القياس." : "تم حفظ القياسات بنجاح.",
+      });
+      setEditingMeasureId(null);
       await loadClient(clientId, user.uid);
     } catch (error) {
       console.error("Error saving measurement:", error);
@@ -106,21 +131,89 @@ function ClientDetailsPage() {
     }
   };
 
+  const startEditMeasurement = (m) => {
+    setEditingMeasureId(m.id);
+    setMeasure(Object.fromEntries(MEASURE_FIELDS.map(({ key }) => [key, m[key] ?? ""])));
+    setMeasureMsg(null);
+    measureFormRef.current?.scrollIntoView({ behavior: "smooth", block: "center" });
+  };
+
+  const cancelEditMeasurement = () => {
+    setEditingMeasureId(null);
+    setMeasure(EMPTY_MEASURE);
+    setMeasureMsg(null);
+  };
+
+  const handleDeleteMeasurement = async (m) => {
+    const when = formatDate(tsToDate(m.createdAt));
+    if (!window.confirm(`حذف قياس ${when} (الوزن ${m.weight ?? "--"} كغ)؟ لا يمكن التراجع.`)) return;
+    try {
+      await deleteRecord(clientId, "measurements", m.id);
+      if (editingMeasureId === m.id) cancelEditMeasurement();
+      setMeasureMsg({ type: "success", text: "تم حذف القياس." });
+      await loadClient(clientId, user.uid);
+    } catch (error) {
+      console.error("Error deleting measurement:", error);
+      setMeasureMsg({ type: "error", text: "فشل في حذف القياس." });
+    }
+  };
+
   const handleSaveSession = async (e) => {
     e.preventDefault();
     setSessionMsg(null);
-    if (!session.date || !session.trainingFocus.trim()) {
-      setSessionMsg({ type: "error", text: "الرجاء تحديد التاريخ ونوع التدريب." });
+    const problem = checkSession(session);
+    if (problem) {
+      setSessionMsg({ type: "error", text: problem });
       return;
     }
     try {
-      await addSession(clientId, session);
+      if (editingSessionId) {
+        await updateRecord(clientId, "schedules", editingSessionId, session);
+      } else {
+        await addSession(clientId, session);
+      }
       setSession(EMPTY_SESSION);
-      setSessionMsg({ type: "success", text: "تمت إضافة الجلسة بنجاح." });
+      setSessionMsg({
+        type: "success",
+        text: editingSessionId ? "تم تعديل الجلسة." : "تمت إضافة الجلسة بنجاح.",
+      });
+      setEditingSessionId(null);
       await loadClient(clientId, user.uid);
     } catch (error) {
       console.error("Error saving session:", error);
       setSessionMsg({ type: "error", text: "فشل في حفظ الجلسة." });
+    }
+  };
+
+  const startEditSession = (s) => {
+    setEditingSessionId(s.id);
+    setSession({
+      date: s.date || "",
+      trainingFocus: s.trainingFocus || "",
+      trainingTime: s.trainingTime || "",
+      notes: s.notes || "",
+    });
+    setSessionMsg(null);
+    sessionFormRef.current?.scrollIntoView({ behavior: "smooth", block: "center" });
+  };
+
+  const cancelEditSession = () => {
+    setEditingSessionId(null);
+    setSession(EMPTY_SESSION);
+    setSessionMsg(null);
+  };
+
+  const handleDeleteSession = async (s) => {
+    const label = `${s.trainingFocus || "تدريب"} — ${formatDateKey(s.date)}`;
+    if (!window.confirm(`حذف جلسة "${label}"؟ لا يمكن التراجع.`)) return;
+    try {
+      await deleteRecord(clientId, "schedules", s.id);
+      if (editingSessionId === s.id) cancelEditSession();
+      setSessionMsg({ type: "success", text: "تم حذف الجلسة." });
+      await loadClient(clientId, user.uid);
+    } catch (error) {
+      console.error("Error deleting session:", error);
+      setSessionMsg({ type: "error", text: "فشل في حذف الجلسة." });
     }
   };
 
@@ -185,13 +278,34 @@ function ClientDetailsPage() {
           <div className="hero-meta">
             <span className="badge">العمر: {client.age ?? "--"}</span>
             <span className="badge">الهدف: {client.goal || "--"}</span>
+            {client.phone && (
+              <span className="badge">
+                <PhoneIcon size={12} />&nbsp;<span className="ltr">{client.phone}</span>
+              </span>
+            )}
             {category && (
               <span className={`badge badge--${category.tone}`}>{category.label}</span>
             )}
           </div>
           {client.notes && <p className="hero-notes">{client.notes}</p>}
         </div>
+        {!editing && (
+          <button className="btn btn-ghost" onClick={() => setEditing(true)}>
+            <EditIcon size={18} /> تعديل البيانات
+          </button>
+        )}
       </section>
+
+      {editing && (
+        <ClientInfoForm
+          client={client}
+          onCancel={() => setEditing(false)}
+          onSaved={async () => {
+            await loadClient(clientId, user.uid);
+            setEditing(false);
+          }}
+        />
+      )}
 
       <section className="stats-grid">
         <StatCard
@@ -226,6 +340,12 @@ function ClientDetailsPage() {
           hint="جلسات متتالية بدون غياب"
         />
       </section>
+
+      <SubscriptionCard
+        client={client}
+        todayKey={todayKey}
+        onSaved={() => loadClient(clientId, user.uid)}
+      />
 
       <section className="card">
         <div className="card-header">
@@ -275,10 +395,15 @@ function ClientDetailsPage() {
       </section>
 
       <div className="grid-2">
-        <form className="card" onSubmit={handleSaveMeasurement}>
+        <form
+          ref={measureFormRef}
+          className={`card${editingMeasureId ? " is-editing" : ""}`}
+          onSubmit={handleSaveMeasurement}
+        >
           <div className="card-header">
             <h2 className="card-title">
-              <ActivityIcon /> قياس جديد
+              {editingMeasureId ? <EditIcon /> : <ActivityIcon />}
+              {editingMeasureId ? "تعديل قياس" : "قياس جديد"}
             </h2>
           </div>
           <div className="form-grid">
@@ -301,16 +426,26 @@ function ClientDetailsPage() {
           </div>
           <div className="form-actions">
             <button className="btn btn-primary" type="submit">
-              حفظ القياسات
+              {editingMeasureId ? "حفظ التعديلات" : "حفظ القياسات"}
             </button>
+            {editingMeasureId && (
+              <button className="btn btn-ghost" type="button" onClick={cancelEditMeasurement}>
+                إلغاء
+              </button>
+            )}
             <Notice message={measureMsg} />
           </div>
         </form>
 
-        <form className="card" onSubmit={handleSaveSession}>
+        <form
+          ref={sessionFormRef}
+          className={`card${editingSessionId ? " is-editing" : ""}`}
+          onSubmit={handleSaveSession}
+        >
           <div className="card-header">
             <h2 className="card-title">
-              <DumbbellIcon /> جلسة تدريب جديدة
+              {editingSessionId ? <EditIcon /> : <DumbbellIcon />}
+              {editingSessionId ? "تعديل جلسة" : "جلسة تدريب جديدة"}
             </h2>
           </div>
           <div className="form-grid">
@@ -363,8 +498,13 @@ function ClientDetailsPage() {
           </div>
           <div className="form-actions">
             <button className="btn btn-primary" type="submit">
-              إضافة الجلسة
+              {editingSessionId ? "حفظ التعديلات" : "إضافة الجلسة"}
             </button>
+            {editingSessionId && (
+              <button className="btn btn-ghost" type="button" onClick={cancelEditSession}>
+                إلغاء
+              </button>
+            )}
             <Notice message={sessionMsg} />
           </div>
         </form>
@@ -402,6 +542,8 @@ function ClientDetailsPage() {
                 session={s}
                 todayKey={todayKey}
                 onStatus={handleStatus}
+                onEdit={startEditSession}
+                onDelete={handleDeleteSession}
                 showClient={false}
               />
             ))}
@@ -432,6 +574,7 @@ function ClientDetailsPage() {
                   <th>الصدر</th>
                   <th>الذراعين</th>
                   <th>البطن</th>
+                  <th>تعديل</th>
                 </tr>
               </thead>
               <tbody>
@@ -446,6 +589,13 @@ function ClientDetailsPage() {
                     <td>{m.chest ?? "--"}</td>
                     <td>{m.hands ?? "--"}</td>
                     <td>{m.stomach ?? "--"}</td>
+                    <td>
+                      <RowActions
+                        label="القياس"
+                        onEdit={() => startEditMeasurement(m)}
+                        onDelete={() => handleDeleteMeasurement(m)}
+                      />
+                    </td>
                   </tr>
                 ))}
               </tbody>

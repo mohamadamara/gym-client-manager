@@ -10,7 +10,9 @@ import {
   sortSessions,
   withSessionStatus,
 } from "../utils/stats";
+import { monthIncome, subscriptionStatus } from "../utils/payments";
 import SessionRow from "../components/SessionRow";
+import SubscriptionAlerts from "../components/SubscriptionAlerts";
 import Spinner from "../components/Spinner";
 import Notice from "../components/Notice";
 import StatCard from "../components/StatCard";
@@ -20,6 +22,7 @@ import {
   FlameIcon,
   TrendIcon,
   UsersIcon,
+  WalletIcon,
 } from "../components/Icons";
 
 const CHECK_IN_DAYS = 14;
@@ -91,6 +94,11 @@ function DashboardPage() {
     .filter(({ days }) => days === null || days >= CHECK_IN_DAYS)
     .sort((a, b) => (b.days ?? Infinity) - (a.days ?? Infinity));
 
+  const paymentsDue = clients
+    .map((client) => ({ client, status: subscriptionStatus(client.payments, todayKey) }))
+    .filter(({ status }) => status.state === "overdue" || status.state === "soon")
+    .sort((a, b) => a.status.days - b.status.days);
+
   return (
     <div className="page">
       <header className="page-header">
@@ -105,6 +113,8 @@ function DashboardPage() {
       </header>
 
       <Notice message={error} />
+
+      <SubscriptionAlerts alerts={paymentsDue} />
 
       <section className="stats-grid">
         <StatCard
@@ -135,6 +145,13 @@ function DashboardPage() {
           label="إجمالي المتدربين"
           value={clients.length}
           hint={`${needCheckIn.length} بحاجة لقياس جديد`}
+        />
+        <StatCard
+          icon={<WalletIcon />}
+          label="دخل هذا الشهر"
+          value={monthIncome(clients, todayKey)}
+          unit="₪"
+          hint={`${paymentsDue.length} اشتراك يحتاج متابعة`}
         />
       </section>
 

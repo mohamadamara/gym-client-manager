@@ -7,6 +7,14 @@ export function toDateKey(date = new Date()) {
   return `${y}-${m}-${d}`;
 }
 
+export function fromDateKey(key) {
+  return new Date(key + "T00:00:00");
+}
+
+export function daysBetweenKeys(fromKey, toKey) {
+  return Math.round((fromDateKey(toKey) - fromDateKey(fromKey)) / 86400000);
+}
+
 export function addDays(date, days) {
   const result = new Date(date);
   result.setDate(result.getDate() + days);

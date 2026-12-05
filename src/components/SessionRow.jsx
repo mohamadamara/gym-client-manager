@@ -2,6 +2,7 @@ import { Link } from "react-router-dom";
 import { formatDateKey } from "../utils/date";
 import { initial, sessionState } from "../utils/stats";
 import { CalendarIcon, CheckIcon, ClockIcon, XIcon } from "./Icons";
+import RowActions from "./RowActions";
 
 const BADGES = {
   planned: "مجدولة",
@@ -16,7 +17,7 @@ export function StatusBadge({ state }) {
   return <span className={`badge badge--${state}`}>{BADGES[state]}</span>;
 }
 
-function SessionRow({ session, todayKey, onStatus, showClient = true }) {
+function SessionRow({ session, todayKey, onStatus, onEdit, onDelete, showClient = true }) {
   const state = sessionState(session, todayKey);
   const canMark =
     onStatus && !session.isMeeting && session.date && session.date <= todayKey;
@@ -60,7 +61,14 @@ function SessionRow({ session, todayKey, onStatus, showClient = true }) {
         {session.notes && <p className="session-notes">{session.notes}</p>}
       </div>
 
-      <div className="session-side">
+      <div className="session-side btn-row">
+        {onEdit && (
+          <RowActions
+            label="الجلسة"
+            onEdit={() => onEdit(session)}
+            onDelete={() => onDelete(session)}
+          />
+        )}
         {canMark ? (
           <div className="status-buttons">
             <button
